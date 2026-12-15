@@ -36,30 +36,30 @@
   <!-- Left Title Block -->
   <g transform="translate(64, 56)">
     <!-- Pill Badge -->
-    <rect x="0" y="0" width="318" height="30" rx="15" fill="#f4212e" fill-opacity="0.14" stroke="#f4212e" stroke-opacity="0.45" stroke-width="1"/>
+    <rect x="0" y="0" width="322" height="30" rx="15" fill="#f4212e" fill-opacity="0.14" stroke="#f4212e" stroke-opacity="0.45" stroke-width="1"/>
     <circle cx="18" cy="15" r="4.5" fill="#f4212e"/>
-    <text x="32" y="19.5" fill="#ff9ca3" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.5" font-weight="600" letter-spacing="0.5">USERSCRIPT · v1.0.0 · NON-COMMERCIAL</text>
+    <text x="32" y="19.5" fill="#ff9ca3" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="12.5" font-weight="600" letter-spacing="0.5">USERSCRIPT · v2.0.0 · NON-COMMERCIAL</text>
 
     <!-- Main Heading -->
     <text x="0" y="92" fill="#f5f7fa" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="46" font-weight="800" letter-spacing="-0.8">X Ultimate Quick Block</text>
-    <text x="2" y="128" fill="#ff5b66" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.2">NATIVE ONE-CLICK BLOCK &amp; MUTE ENGINE</text>
+    <text x="2" y="128" fill="#ff5b66" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.1">DUAL-STACK NATIVE BLOCK &amp; MUTE ENGINE</text>
 
     <!-- Subtitle -->
-    <text x="0" y="168" fill="#9ba6b2" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="15.5" font-weight="500">Pixel-matched ⊘ button beside every post · Zero-flicker native flow · True Undo</text>
+    <text x="0" y="168" fill="#9ba6b2" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="500">Supports new X UI (xweb / XDS) &amp; classic rweb · Zero-flicker · True Undo</text>
 
     <!-- Feature Chips -->
     <g transform="translate(0, 198)" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600">
       <rect x="0" y="0" width="150" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
-      <text x="75" y="21.5" text-anchor="middle" fill="#edf1f5">100% Native Flow</text>
+      <text x="75" y="21.5" text-anchor="middle" fill="#edf1f5">xweb + rweb Dual</text>
 
-      <rect x="162" y="0" width="142" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
-      <text x="233" y="21.5" text-anchor="middle" fill="#edf1f5">Zero-Flicker UI</text>
+      <rect x="162" y="0" width="148" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="236" y="21.5" text-anchor="middle" fill="#edf1f5">100% Native Flow</text>
 
-      <rect x="316" y="0" width="154" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
-      <text x="393" y="21.5" text-anchor="middle" fill="#edf1f5">Following Guard</text>
+      <rect x="322" y="0" width="148" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="396" y="21.5" text-anchor="middle" fill="#edf1f5">Following Guard</text>
 
-      <rect x="482" y="0" width="154" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
-      <text x="559" y="21.5" text-anchor="middle" fill="#edf1f5">Alt+Z True Undo</text>
+      <rect x="482" y="0" width="148" height="34" rx="10" fill="url(#cardBg)" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="556" y="21.5" text-anchor="middle" fill="#edf1f5">Alt+Z True Undo</text>
     </g>
   </g>
 
@@ -101,7 +101,7 @@
       <circle cx="22" cy="25" r="9.5" fill="url(#dangerGrad)"/>
       <path d="M18 25l2.8 2.8 5.2-5.4" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
       <text x="40" y="21" fill="#f3f5f8" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">Official X Pipeline · Zero-Flicker Confirm</text>
-      <text x="40" y="38" fill="#c79ea3" font-family="-apple-system, Segoe UI, sans-serif" font-size="10.5">Live Redux sync · Cascade hide · HTTP 429 breaker</text>
+      <text x="40" y="38" fill="#c79ea3" font-family="-apple-system, Segoe UI, sans-serif" font-size="10.5">Relay &amp; Redux sync · Cascade hide · 429 breaker</text>
     </g>
 
     <!-- Undo Toast Mockup -->

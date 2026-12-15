@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.0.0 (2026-12-15)
+- **Full Dual-Stack Support (`xweb` + `rweb`)**: Re-engineered DOM detection, injection, and automation to natively support X's late-2026 **`xweb`** frontend rewrite (TanStack Start + React/Relay + XDS / Base UI / Sonner) alongside classic **`rweb`**, with automatic stack detection displayed in the Shield diagnostics panel.
+- **New `xweb` Surface & Portal Support**:
+  - Anchors cleanly on outer `<article>` posts without duplicating on nested `<article>` wrappers or embedded quote frames (`[data-slot="embedded-tweet-frame"]`).
+  - Locates the `xweb` overflow menu trigger (`icon-more-dots-hor` / `button[data-slot="xds-menu-trigger"]`) across timelines, focused posts, profile headers (`--profile-avatar-size`), Who to Follow / Relevant People / follower lists (`[data-who-to-follow]`, `[data-href]`), and Base UI profile hover cards.
+  - Drives `[data-base-ui-portal]` menus (`[data-slot="xds-menu-content"]` / `[data-slot="xds-menu-item"]`) and modal dialogs (`[role="dialog"][data-slot="xds-modal-surface"]`) behind a targeted zero-flicker stealth layer, with pointer-sequence fallback for Base UI triggers.
+  - Supports suppressing and triggering native Undo on `xweb`'s Sonner toast (`[data-sonner-toast]`).
+- **Relay Store & `api.x.com` Network Integration**:
+  - Connects read-only to `xweb`'s TanStack Router / Relay store for authoritative signed-in identity (`viewerId` / `viewerScreenName`, self-block immunity), repost unwrapping, `userId`, avatar, and Following Guard status.
+  - Expanded passive network observer and REST fallback to cover both `https://api.x.com/` (`xweb`) and same-origin `/i/api/` (`rweb`).
+- **Worldwide Language-Agnostic Block Engine**:
+  - Uses `icon-block` SVG hooks and `.bg-btn-destructive` modal targeting on `xweb` so one-click blocking works in **every X language worldwide**, backed by expanded 15+ locale text matchers (including conversation-mute exclusion and `xweb` profile blocked-state detection) and `document.documentElement.dataset.appLanguage` auto-detection.
+- **Seamless Upgrade**: Preserves all v1.0.0 settings, whitelist entries, block ledger history, and stats with zero data loss.
+
 ## v1.0.0 (2026-12-02)
 - **Initial Release**: Native one-click block & mute shortcut engine for X (`x.com` / `twitter.com`), injecting a pixel-matched `⊘` button beside the top-right overflow (`...`) menu across timelines, search results, replies, profile headers, Who to Follow sidebars (`UserCell`), and hover cards (`HoverCard`).
 - **Tri-Mode Native Engine**:

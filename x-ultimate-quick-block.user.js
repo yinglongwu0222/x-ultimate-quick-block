@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Ultimate Quick Block — Native One-Click Block & Mute Engine
 // @namespace    https://github.com/yinglongwu0222/x-ultimate-quick-block
-// @version      1.0.0
-// @description  Production-grade native quick-block & mute shortcut suite for X (Twitter): pixel-matched ⊘ button beside the post overflow menu across timelines, profiles, Who to Follow, and hover cards; tri-mode native engine (zero-flicker stealth official pipeline with full client signature & Redux sync / direct native confirmation dialog / official REST API with automatic fallback); passive GraphQL & React Fiber author resolution (unwraps reposts & ignores quoted tweets); Following Guard anti-misclick shield, whitelist, serialized pacing queue with automatic HTTP 429 circuit breaker, hover-pause glassmorphism undo toast (Alt+Z), hover hotkey (Shift+B), searchable block ledger with one-click unblock, CSV/JSON backup, cross-tab sync, and 100% pure DOM zero-innerHTML CSP/TrustedTypes safety.
+// @version      2.0.0
+// @description  Production-grade native quick-block & mute shortcut suite for X (Twitter) with full Dual-Stack support for both the new XDS / Base UI / Relay web rewrite (xweb) and classic rweb: pixel-matched ⊘ button beside the post overflow menu across timelines, profiles, Who to Follow, and hover cards; tri-mode native engine (zero-flicker stealth official pipeline with full client signature & store sync / direct native confirmation dialog / official REST API with automatic fallback); Relay store + React Fiber + passive GraphQL author resolution (unwraps reposts & ignores quoted posts); Following Guard anti-misclick shield, whitelist, serialized pacing queue with HTTP 429 circuit breaker, hover-pause glassmorphism undo toast (Alt+Z), hover hotkey (Shift+B), searchable block ledger with one-click unblock, CSV/JSON backup, cross-tab sync, global i18n, and 100% pure DOM zero-innerHTML CSP/TrustedTypes safety.
 // @author       yinglongwu0222
 // @license      Non-Commercial Open Source (Personal Use Only; see LICENSE)
 // @homepageURL  https://github.com/yinglongwu0222/x-ultimate-quick-block
@@ -31,7 +31,7 @@
     // Top-level window only — avoid injecting inside embedded iframes
     if (window.top !== window.self) return;
 
-    const INSTANCE_FLAG = '__X_ULT_QUICK_BLOCK_V1__';
+    const INSTANCE_FLAG = '__X_ULT_QUICK_BLOCK_V2__';
     if (window[INSTANCE_FLAG]) return;
     window[INSTANCE_FLAG] = true;
 
@@ -44,10 +44,11 @@
      * 0. Global Constants, Defaults, i18n Engine & Pure DOM/SVG Builders
      * ========================================================================= */
 
-    const VERSION = '1.0.0';
+    const VERSION = '2.0.0';
     const STORAGE_MISSING = '__XQB_MISSING_SENTINEL__';
     const TAB_ID = `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
+    // Preserve v1 storage keys for seamless zero-loss upgrade
     const KEYS = Object.freeze({
         CONFIG: 'xqb_v1_config',
         HISTORY: 'xqb_v1_history',
@@ -94,8 +95,8 @@
     const MAX_USER_CACHE = 4000;
     const MAX_UNDO_STACK = 25;
     const UNDO_WINDOW_MS = 5200;
-    const STEALTH_STEP_TIMEOUT_MS = 1050;
-    const STEALTH_HARD_GUARD_MS = 2600;
+    const STEALTH_STEP_TIMEOUT_MS = 1250;
+    const STEALTH_HARD_GUARD_MS = 2800;
     const API_TIMEOUT_MS = 7500;
     const RATE_LIMIT_COOLDOWN_MS = 90000;
 
@@ -106,16 +107,53 @@
         'account', 'jobs', 'lists', 'bookmarks', 'communities', 'premium',
         'verified-choose', 'grok', 'who_to_follow', 'intent', 'share', 'download',
         'about', 'help', 'rules', 'status', 'spaces', 'live', 'articles', 'chat',
+        'calls', 'money', 'creator-subscriptions', 'oauth', 'oauth2',
     ]);
 
-    // Multi-locale menu & dialog matchers so X native menus work seamlessly in any UI language
-    const BLOCK_MENU_TEXT_RE = /(?:^|[\s@])(?:block|blockieren|bloquer|bloquear|blocca|заблокировать)(?=[\s?!.。,]|$)|屏蔽|封鎖|封锁|ブロック|차단/i;
-    const UNBLOCK_MENU_TEXT_RE = /(?:unblock|nicht mehr blockieren|débloquer|desbloquear|sblocca|разблокировать)|取消屏蔽|解除屏蔽|解除封鎖|解除封锁|ブロックを解除|차단 해제/i;
-    const MUTE_MENU_TEXT_RE = /^(?:(?:mute|stummschalten|masquer|silenciar(?:\s+a)?|silenzia|игнорировать|隐藏|隱藏|静音|靜音|ミュート|뮤트)(?:\s+@|\s*$)|@[A-Za-z0-9_]{1,15}\s*(?:さんをミュート|님\s*뮤트|stummschalten))/i;
-    const UNMUTE_MENU_TEXT_RE = /(?:unmute|laut schalten|ne plus masquer|dejar de silenciar)|取消隐藏|取消隱藏|取消静音|取消靜音|ミュートを解除|뮤트 해제/i;
-    const NOT_INTERESTED_MENU_TEXT_RE = /(?:not interested in this|interessiert mich nicht|ne m['’]intéresse pas|no me interesa este|não tenho interesse|non mi interessa|не интересует)|对此帖子不感兴趣|對此貼文不感興趣|对这条推文不感兴趣|このポストに興味がない|이 게시물에 관심 없음/i;
-    const UNDO_TOAST_BTN_RE = /^(?:undo|rückgängig|annuler|deshacer|desfazer|annulla|отменить|撤销|撤消|復原|复原|取消|元に戻す|실행 취소)$/i;
-    const DANGEROUS_DIALOG_RE = /(?:\bdelete\b|log out|sign out|\bunblock\b|\breport\b)|删除|刪除|退出登录|登出|取消屏蔽|解除屏蔽|举报|舉報/i;
+    // Global multi-locale menu & dialog matchers (complemented by language-agnostic xweb data-icon hooks)
+    const BLOCK_MENU_TEXT_RE = /(?:^|[\s@])(?:block|blockieren|bloquer|bloquear|blocca|blokkeer|zablokuj|engelle|заблокировать|заблокувати|blokir|chặn)(?=[\s?!.。,]|$)|屏蔽|封鎖|封锁|ブロック|차단|حظر|บล็อก/i;
+    const UNBLOCK_MENU_TEXT_RE = /(?:unblock|nicht mehr blockieren|débloquer|desbloquear|sblocca|deblokkeer|odblokuj|engelini kaldır|разблокировать|розблокувати|buka blokir|bỏ chặn)|取消屏蔽|解除屏蔽|解除封鎖|解除封锁|ブロックを解除|차단 해제|إلغاء الحظر|เลิกบล็อก/i;
+    const MUTE_MENU_TEXT_RE = /^(?:(?:mute|stummschalten|masquer|silenciar(?:\s+a)?|silenzia|demp|wycisz|sessize al|игнорировать|заглушити|bisukan|tắt tiếng|隐藏|隱藏|静音|靜音|ミュート|뮤트|كتم|ปิดเสียง)(?:\s+@|\s*$)|@[A-Za-z0-9_]{1,20}\s*(?:さんをミュート|님\s*뮤트|stummschalten|sessize al))/i;
+    const MUTE_CONVERSATION_RE = /conversation|对话|對話|会話|대화|unterhaltung|conversación|conversa|rozmow|sohbet|бесед|розмов|percakapan|cuộc trò chuyện|\breply\b|\breplies\b|回复|回覆|返信|답글/i;
+    const UNMUTE_MENU_TEXT_RE = /(?:unmute|laut schalten|ne plus masquer|dejar de silenciar|riattiva|dempen opheffen|wyłącz wyciszenie|sesini aç|buka bisu|bỏ tắt tiếng)|取消隐藏|取消隱藏|取消静音|取消靜音|ミュートを解除|뮤트 해제|إلغاء الكتم|เลิกปิดเสียง/i;
+    const PROFILE_BLOCKED_BTN_RE = /(?<![\p{L}\p{N}_])(?:blocked|unblock|blockiert|bloqué|bloqueado|bloccato|geblokkeerd|zablokowano|engellendi|заблокирован|diblokir|đã chặn)(?![\p{L}\p{N}_])|已屏蔽|已封鎖|已封锁|取消屏蔽|解除屏蔽|解除封鎖|解除封锁|ブロック中|ブロックを解除|차단됨|차단 해제|محظور|ถูกบล็อก/iu;
+    const FOLLOWING_BTN_TEXT_RE = /^(?:following|unfollow|正在关注|正在跟隨|正在关注中|フォロー中|팔로잉|folge ich|abonné|siguiendo|seguindo|stai seguendo|volgend|obserwujesz|takip ediliyor|вы читаете|ви читаєте|mengikuti|đang theo dõi|متابَع|กำลังติดตาม)$/i;
+    const NOT_INTERESTED_MENU_TEXT_RE = /(?:not interested in this|interessiert mich nicht|ne m['’]intéresse pas|no me interesa este|não tenho interesse|non mi interessa|niet geïnteresseerd|nie interesuje mnie|ilgilenmiyorum|не интересует|не цікавить|tidak tertarik|không quan tâm)|对此帖子不感兴趣|對此貼文不感興趣|对这条推文不感兴趣|このポストに興味がない|이 게시물에 관심 없음|غير مهتم|ไม่สนใจ/i;
+    const UNDO_TOAST_BTN_RE = /^(?:undo|rückgängig|annuler|deshacer|desfazer|annulla|ongedaan maken|cofnij|geri al|отменить|скасувати|urungkan|hoàn tác|撤销|撤消|復原|复原|取消|元に戻す|실행 취소|تراجع|เลิกทำ)$/i;
+    const DANGEROUS_DIALOG_RE = /(?:\bdelete\b|log out|sign out|\bunblock\b|\breport\b|\bsupprimer\b|\blöschen\b|\beliminar\b)|删除|刪除|退出登录|登出|取消屏蔽|解除屏蔽|举报|舉報|削除|ログアウト|삭제|로그아웃/i;
+
+    const XWEB_FOCUSED_TWEET_SELECTOR = ':is([data-navigation-stop][tabindex="-1"], [data-cpft-focused-tweet]):has(> article)';
+    const XWEB_QUOTE_FRAME_SELECTOR = '[data-slot="embedded-tweet-frame"]';
+    const XWEB_MORE_ICON_SELECTOR = '[data-icon="icon-more-dots-hor"], use[href="#icon-more-dots-hor"]';
+    const XWEB_BLOCK_ICON_SELECTOR = '[data-icon="icon-block"], use[href="#icon-block"]';
+    const XWEB_MUTE_ICON_SELECTOR = '[data-icon*="mute" i], use[href*="mute" i], [data-icon*="volume-off" i], use[href*="volume-off" i], [data-icon*="speaker-off" i], use[href*="speaker-off" i]';
+    const XWEB_CONFIRM_BTN_SELECTOR = '[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"] [data-slot="xds-modal-footer-actions"] > button[data-slot="xds-button"].bg-btn-destructive';
+
+    function safeQueryAll(scope, selector) {
+        if (!scope || typeof scope.querySelectorAll !== 'function') return [];
+        try { return Array.from(scope.querySelectorAll(selector)); } catch (_) { return []; }
+    }
+
+    function safeQuery(scope, selector) {
+        if (!scope || typeof scope.querySelector !== 'function') return null;
+        try { return scope.querySelector(selector); } catch (_) { return null; }
+    }
+
+    function hasSvgIconRef(container, selector, exactFragment = '') {
+        if (!container) return false;
+        if (safeQuery(container, selector)) return true;
+        if (exactFragment) {
+            for (const useEl of container.querySelectorAll('use')) {
+                const ref = useEl.getAttribute('href') || useEl.getAttribute('xlink:href') || '';
+                if (ref === exactFragment) return true;
+            }
+        }
+        return false;
+    }
+
+    function normalizeActionWord(text) {
+        return String(text || '').toLowerCase().replace(/[\p{P}\p{Cf}\s]/gu, '');
+    }
 
     /* -------------------------------------------------------------------------
      * Internationalization Dictionary (English primary + Japanese + Chinese)
@@ -124,7 +162,7 @@
     const I18N = Object.freeze({
         en: {
             appName: 'X Ultimate Quick Block',
-            appSub: 'v{ver} · Dual-Engine Native Suite',
+            appSub: 'v{ver} · Dual-Stack Native Suite',
             dockIdle: 'X Quick Block',
             dockPaused: 'Quick Block · Off',
             dockCooling: 'Cooldown {s}s',
@@ -285,6 +323,7 @@
             btnImportJson: 'Import JSON',
             btnResetDock: 'Reset Pill Pos',
             btnRescan: 'Rescan & Check',
+            diagSiteStack: 'X Frontend Engine',
             diagIdentity: 'Signed-in Account',
             diagDetecting: 'Detecting...',
             diagCsrf: 'Session Token (ct0)',
@@ -315,7 +354,7 @@
         },
         ja: {
             appName: 'X Ultimate Quick Block',
-            appSub: 'v{ver} · ネイティブ高速ブロック',
+            appSub: 'v{ver} · 新旧UI対応ネイティブ高速ブロック',
             dockIdle: 'X クイックブロック',
             dockPaused: '停止中',
             dockCooling: 'クールダウン {s}秒',
@@ -476,6 +515,7 @@
             btnImportJson: 'JSON 読込',
             btnResetDock: '位置リセット',
             btnRescan: '再スキャン診断',
+            diagSiteStack: 'X フロントエンド',
             diagIdentity: 'ログインアカウント',
             diagDetecting: '検出中...',
             diagCsrf: '認証トークン (ct0)',
@@ -506,7 +546,7 @@
         },
         zh: {
             appName: 'X 极速原生一键拉黑',
-            appSub: 'v{ver} · 原生双引擎架构',
+            appSub: 'v{ver} · 新旧双架构原生引擎',
             dockIdle: 'X 极速拉黑',
             dockPaused: 'X 快黑 · 已暂停',
             dockCooling: '风控冷却 {s}s',
@@ -667,6 +707,7 @@
             btnImportJson: '导入 JSON',
             btnResetDock: '重置胶囊位置',
             btnRescan: '刷新自检重扫',
+            diagSiteStack: 'X 前端架构',
             diagIdentity: '当前登录身份',
             diagDetecting: '探测中...',
             diagCsrf: '原生认证态 (ct0)',
@@ -700,7 +741,7 @@
     function resolveUiLocale() {
         const pref = config?.uiLang || 'auto';
         if (pref !== 'auto' && I18N[pref]) return pref;
-        const pageLang = (document.documentElement?.lang || navigator.language || 'en').toLowerCase();
+        const pageLang = (document.documentElement?.dataset?.appLanguage || document.documentElement?.lang || navigator.language || 'en').toLowerCase();
         if (pageLang.startsWith('ja')) return 'ja';
         if (pageLang.startsWith('zh')) return 'zh';
         return 'en';
@@ -845,8 +886,8 @@
 
     function normalizeHandle(raw) {
         if (!raw) return '';
-        const cleaned = String(raw).trim().replace(/^@+/, '').split(/[/?#\s]/)[0];
-        if (!/^[A-Za-z0-9_]{1,15}$/.test(cleaned)) return '';
+        const cleaned = String(raw).trim().replace(/^[@/]+/, '').split(/[/?#\s]/)[0];
+        if (!/^[A-Za-z0-9_]{1,20}$/.test(cleaned)) return '';
         if (RESERVED_PATHS.has(cleaned.toLowerCase())) return '';
         return cleaned;
     }
@@ -1027,8 +1068,12 @@
     }
 
     /* =========================================================================
-     * 2. Runtime State, Theme Detection, Self-Account Guard & User LRU Cache
+     * 2. Dual-Stack Detection (xweb vs rweb), Relay Store Bridge & User Cache
      * ========================================================================= */
+
+    let detectedSiteStack = 'auto'; // 'xweb' | 'rweb' | 'auto'
+    let cachedXwebRouter = null;
+    let lastRouterProbeAt = 0;
 
     let liveBearerToken = DEFAULT_WEB_BEARER;
     let liveClientLang = (navigator.language || 'en').split('-')[0] || 'en';
@@ -1064,6 +1109,124 @@
     let historySearchQuery = '';
     let domBooted = false;
     let stylesInjected = false;
+
+    function detectSiteStack() {
+        const setStack = (val) => {
+            detectedSiteStack = val;
+            if (document.documentElement) document.documentElement.dataset.xqbStack = val;
+            return val;
+        };
+        try {
+            for (const s of document.querySelectorAll('script[src]')) {
+                const src = s.getAttribute('src') || '';
+                if (/\/x-web\/x-web\/entry-client/i.test(src)) return setStack('xweb');
+                if (/\/responsive-web\/client-web/i.test(src)) return setStack('rweb');
+            }
+            if (document.querySelector('[data-slot^="xds-"], [data-base-ui-portal], [data-page-header], [data-who-to-follow], [data-navigation-stop]')) {
+                return setStack('xweb');
+            }
+            if (document.querySelector('article[data-testid="tweet"], [data-testid="primaryColumn"], [data-testid="SideNav_AccountSwitcher_Button"], #layers [data-testid]')) {
+                return setStack('rweb');
+            }
+            if (document.querySelector('article:not([data-testid])')) {
+                return setStack('xweb');
+            }
+        } catch (_) {}
+        return setStack(detectedSiteStack);
+    }
+
+    function isXwebStack() {
+        return detectSiteStack() === 'xweb';
+    }
+
+    // Locate xweb's TanStack Router + Relay environment once from React Fiber root
+    function findXwebRouter() {
+        if (cachedXwebRouter) return cachedXwebRouter;
+        const now = Date.now();
+        if (now - lastRouterProbeAt < 1200) return null;
+        lastRouterProbeAt = now;
+
+        try {
+            const visited = new Set();
+            for (const target of [document.querySelector('main'), document.querySelector('article'), document]) {
+                if (!target) continue;
+                const keys = Object.keys(target).filter((k) => /^__react(?:Fiber|Container)\$/.test(k));
+                for (const key of keys) {
+                    let fiber = target[key];
+                    let guard = 0;
+                    while (fiber?.return && guard++ < 80) fiber = fiber.return;
+                    const root = fiber?.stateNode?.current;
+                    if (!root) continue;
+
+                    const stack = [root];
+                    let steps = 0;
+                    while (stack.length && steps++ < 1200) {
+                        const node = stack.pop();
+                        if (!node || visited.has(node)) continue;
+                        visited.add(node);
+                        for (const cand of [node.memoizedProps?.router, node.memoizedProps?.value]) {
+                            if (
+                                typeof cand?.navigate === 'function' &&
+                                typeof cand?.subscribe === 'function' &&
+                                typeof cand?.options?.context?.relayEnvironment?.getStore === 'function'
+                            ) {
+                                cachedXwebRouter = cand;
+                                return cand;
+                            }
+                        }
+                        if (node.sibling) stack.push(node.sibling);
+                        if (node.child) stack.push(node.child);
+                    }
+                }
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    function readRelayTweetAuthorById(tweetId) {
+        if (!tweetId || !/^\d+$/.test(String(tweetId))) return null;
+        try {
+            const router = findXwebRouter();
+            const source = router?.options?.context?.relayEnvironment?.getStore()?.getSource();
+            if (typeof source?.get !== 'function') return null;
+
+            const at = (rec, ...fields) => {
+                for (const f of fields) {
+                    rec = rec?.[f];
+                    if (typeof rec?.__ref === 'string') rec = source.get(rec.__ref);
+                }
+                return rec ?? null;
+            };
+
+            let tweet = source.get(btoa(`Tweet:${tweetId}`));
+            if (!tweet || String(tweet.rest_id) !== String(tweetId)) return null;
+
+            // Unwrap repost wrapper if present in Relay record
+            const rt = at(tweet, 'retweeted_status_result', 'result');
+            if (rt) tweet = at(rt, 'tweet') || rt;
+
+            const result = at(tweet, 'core', 'user_results', 'result');
+            const user = at(result, 'user') || result;
+            if (!user) return null;
+
+            const handle = normalizeHandle(at(user, 'core', 'screen_name') || at(user, 'legacy', 'screen_name') || '');
+            const uid = user.rest_id ? String(user.rest_id) : '';
+            if (!handle && !uid) return null;
+
+            const followingVal = at(user, 'relationship_perspectives', 'following');
+            const info = {
+                handle,
+                userId: uid,
+                name: at(user, 'core', 'name') || at(user, 'legacy', 'name') || handle,
+                avatar: at(user, 'avatar', 'image_url') || at(user, 'legacy', 'profile_image_url_https') || '',
+                following: followingVal !== null && followingVal !== undefined ? Boolean(followingVal) : undefined,
+            };
+            upsertUserCache(info);
+            return info;
+        } catch (_) {
+            return null;
+        }
+    }
 
     function upsertUserCache(info) {
         if (!info || typeof info !== 'object') return;
@@ -1113,7 +1276,17 @@
     }
 
     function detectSelfIdentity() {
-        // 1. Parse numeric user ID from twid cookie (e.g. u%3D1234567890)
+        // 1. xweb authoritative router context (viewerScreenName / viewerId)
+        try {
+            const ctx = findXwebRouter()?.options?.context;
+            if (ctx?.viewerId && /^\d+$/.test(String(ctx.viewerId))) selfUserId = String(ctx.viewerId);
+            if (ctx?.viewerScreenName) {
+                const h = normalizeHandle(ctx.viewerScreenName);
+                if (h) selfHandle = h;
+            }
+        } catch (_) {}
+
+        // 2. Parse numeric user ID from twid cookie (e.g. u%3D1234567890)
         if (!selfUserId) {
             try {
                 const rawTwid = decodeURIComponent(getCookie('twid') || '');
@@ -1122,28 +1295,32 @@
             } catch (_) {}
         }
 
-        // 2. Read active handle from left-rail account switcher
-        const switcher = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
-        if (switcher) {
-            for (const sp of switcher.querySelectorAll('span')) {
-                const txt = (sp.textContent || '').trim();
-                if (txt.startsWith('@')) {
-                    const h = normalizeHandle(txt);
-                    if (h) { selfHandle = h; break; }
+        // 3. Account switcher button (rweb SideNav or xweb left-rail avatar button)
+        if (!selfHandle) {
+            const switcher = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')
+                || safeQuery(document, 'header button:has(.x-avatar)');
+            if (switcher) {
+                for (const sp of switcher.querySelectorAll('span')) {
+                    const txt = (sp.textContent || '').trim();
+                    if (txt.startsWith('@')) {
+                        const h = normalizeHandle(txt);
+                        if (h) { selfHandle = h; break; }
+                    }
                 }
             }
         }
 
-        // 3. Fallback: profile nav link href
+        // 4. Profile nav link fallback (works on both rweb and xweb left nav)
         if (!selfHandle) {
-            const profileNav = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
+            const profileNav = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]')
+                || safeQuery(document, 'nav:has(> a[href="/home"]) > a[href^="/"]:has([data-icon*="person" i], [data-icon*="profile" i])');
             if (profileNav) {
                 const h = normalizeHandle(profileNav.getAttribute('href') || '');
                 if (h) selfHandle = h;
             }
         }
 
-        // 4. Reverse-lookup from passive cache using selfUserId
+        // 5. Reverse-lookup from passive cache using selfUserId
         if (!selfHandle && selfUserId && userById.has(selfUserId)) {
             selfHandle = userById.get(selfUserId).handle || '';
         }
@@ -1162,10 +1339,10 @@
     }
 
     function detectTheme() {
-        const body = document.body;
-        if (!body) return currentTheme;
+        const target = document.body || document.documentElement;
+        if (!target) return currentTheme;
         try {
-            const bg = window.getComputedStyle(body).backgroundColor || '';
+            const bg = window.getComputedStyle(target).backgroundColor || window.getComputedStyle(document.documentElement).backgroundColor || '';
             const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
             if (m) {
                 const r = Number(m[1]);
@@ -1184,11 +1361,11 @@
     }
 
     /* =========================================================================
-     * 3. Read-Only Passive Network Observer (GraphQL Harvesting & 429 Monitor)
+     * 3. Read-Only Passive Network Observer (api.x.com + /i/api/ Dual-Stack)
      * ========================================================================= */
 
-    const GRAPHQL_HARVEST_RE = /\/i\/api\/(?:graphql\/|2\/timeline\/|1\.1\/(?:blocks|mutes|friends|followers|users|statuses)\/)/i;
-    const MUTATION_WATCH_RE = /\/i\/api\/1\.1\/(blocks|mutes\/users)\/(create|destroy)\.json|\/i\/api\/graphql\/[^/]+\/.*(?:Block|Mute)/i;
+    const GRAPHQL_HARVEST_RE = /(?:\/i\/api\/|https:\/\/api\.x\.com\/)(?:graphql\/|2\/timeline\/|1\.1\/(?:blocks|mutes|friends|followers|users|statuses)\/)/i;
+    const MUTATION_WATCH_RE = /(?:\/i\/api\/|https:\/\/api\.x\.com\/)(?:1\.1\/(blocks|mutes\/users)\/(create|destroy)\.json|graphql\/[^/]+\/.*(?:Block|Unblock|Mute|Unmute))/i;
 
     function notifyNetworkWaiters(evt) {
         for (let i = networkWaiters.length - 1; i >= 0; i--) {
@@ -1201,7 +1378,7 @@
         }
     }
 
-    function waitForNetworkMutation(kind, mode, timeoutMs = 2200) {
+    function waitForNetworkMutation(kind, mode, timeoutMs = 2400) {
         return new Promise((resolve) => {
             const entry = {
                 match: (evt) => evt.kind === kind && evt.mode === mode,
@@ -1273,7 +1450,7 @@
                     following: rel.following !== undefined ? Boolean(rel.following) : (legacy?.following !== undefined ? Boolean(legacy.following) : undefined),
                     blocking: rel.blocking !== undefined ? Boolean(rel.blocking) : (legacy?.blocking !== undefined ? Boolean(legacy.blocking) : undefined),
                     muting: rel.muting !== undefined ? Boolean(rel.muting) : (legacy?.muting !== undefined ? Boolean(legacy.muting) : undefined),
-                    verified: Boolean(cur.is_blue_verified || legacy?.verified),
+                    verified: Boolean(cur.is_blue_verified || cur.verification?.is_blue_verified || legacy?.verified),
                 });
             }
 
@@ -1326,7 +1503,7 @@
             mode,
             status,
             ok: status >= 200 && status < 300,
-            user: parsed ? {
+            user: parsed && (parsed.screen_name || parsed.id_str) ? {
                 handle: normalizeHandle(parsed.screen_name || ''),
                 userId: parsed.id_str ? String(parsed.id_str) : '',
                 name: parsed.name || '',
@@ -1344,7 +1521,7 @@
                     let url = '';
                     try {
                         url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                        if (url.includes('/i/api/')) {
+                        if (url.includes('/i/api/') || url.includes('api.x.com/')) {
                             if (init && init.headers) captureAuthHeadersFromAny(init.headers);
                             if (input && typeof input === 'object' && input.headers) captureAuthHeadersFromAny(input.headers);
                         }
@@ -1425,8 +1602,17 @@
     }
 
     /* =========================================================================
-     * 4. Multi-Source Author Resolver (DOM + React Fiber Repost Unwrap + Cache)
+     * 4. Dual-Stack Author Resolver (DOM + Relay Store + React Fiber + Cache)
      * ========================================================================= */
+
+    function isInsideQuoteFrame(node, boundaryArticle) {
+        if (!node || !boundaryArticle) return false;
+        const xdsQuote = node.closest(XWEB_QUOTE_FRAME_SELECTOR);
+        if (xdsQuote && boundaryArticle.contains(xdsQuote)) return true;
+        const rwebQuote = node.closest('[role="link"][tabindex="0"]');
+        if (rwebQuote && boundaryArticle.contains(rwebQuote)) return true;
+        return false;
+    }
 
     function extractUserFromReactFiber(domNode) {
         if (!domNode) return null;
@@ -1441,15 +1627,21 @@
             if (!fiberKey) return null;
 
             let fiber = domNode[fiberKey];
-            for (let depth = 0; depth < 22 && fiber; depth++) {
+            for (let depth = 0; depth < 26 && fiber; depth++) {
                 const props = fiber.memoizedProps || fiber.pendingProps;
                 if (props && typeof props === 'object') {
-                    // Always unwrap reposted_status first so reposts resolve to the displayed post author
                     const rawTweetObj = props.tweet || props.item?.tweet || props.entry?.content?.tweet;
                     const tweetObj = rawTweetObj?.retweeted_status_result?.result?.tweet
                         || rawTweetObj?.retweeted_status_result?.result
                         || rawTweetObj?.retweeted_status
                         || rawTweetObj;
+
+                    // xweb Relay tweet stub: may carry rest_id -> query Relay store
+                    if (tweetObj?.rest_id && !tweetObj.user && !tweetObj.core?.user_results?.result?.legacy) {
+                        const relayInfo = readRelayTweetAuthorById(String(tweetObj.rest_id));
+                        if (relayInfo) return relayInfo;
+                    }
+
                     const userObj = props.user ||
                         tweetObj?.user ||
                         tweetObj?.core?.user_results?.result ||
@@ -1495,12 +1687,32 @@
     function extractOuterUserNameEl(article) {
         const list = article.querySelectorAll('[data-testid="User-Name"]');
         for (const node of list) {
-            // Skip nested User-Name blocks inside quoted posts
-            const quoteAncestor = node.closest('[role="link"][tabindex="0"]');
-            if (quoteAncestor && article.contains(quoteAncestor)) continue;
+            if (isInsideQuoteFrame(node, article)) continue;
             return node;
         }
         return list[0] || null;
+    }
+
+    function extractStatusPathFromArticle(article) {
+        // 1. xweb outer wrapper [data-href="/handle/status/12345"]
+        const dataHrefHost = article.closest('[data-href]');
+        const dh = dataHrefHost?.getAttribute('data-href') || '';
+        if (/^\/[A-Za-z0-9_]{1,20}\/status\/\d+/.test(dh)) return dh;
+
+        // 2. xweb timestamp / permalink anchor
+        for (const a of article.querySelectorAll('a[href*="/status/"]')) {
+            if (isInsideQuoteFrame(a, article)) continue;
+            const href = a.getAttribute('href') || '';
+            if (/^\/[A-Za-z0-9_]{1,20}\/status\/\d+/.test(href)) return href;
+        }
+
+        // 3. Focused post on status detail URL
+        try {
+            if (article.closest(XWEB_FOCUSED_TWEET_SELECTOR) && /^\/[A-Za-z0-9_]{1,20}\/status\/\d+/.test(location.pathname)) {
+                return location.pathname;
+            }
+        } catch (_) {}
+        return '';
     }
 
     function extractTweetAuthorInfo(article) {
@@ -1510,9 +1722,18 @@
         let name = '';
         let avatar = '';
         let userId = '';
+        let tweetId = '';
         let following;
 
-        // 1. Primary DOM parse (matches what is visually rendered on screen)
+        // 1. Fast permalink / data-href parse (works on both xweb and rweb!)
+        const statusPath = extractStatusPathFromArticle(article);
+        const statusMatch = /^\/([A-Za-z0-9_]{1,20})\/status\/(\d+)/.exec(statusPath);
+        if (statusMatch) {
+            handle = normalizeHandle(statusMatch[1]);
+            tweetId = statusMatch[2];
+        }
+
+        // 2. Classic rweb [data-testid="User-Name"] parse
         const userNameEl = extractOuterUserNameEl(article);
         if (userNameEl) {
             for (const a of userNameEl.querySelectorAll('a[href^="/"]')) {
@@ -1535,30 +1756,83 @@
             }
         }
 
-        // 2. Avatar link fallback
-        const avatarWrap = article.querySelector('[data-testid="Tweet-User-Avatar"]');
-        if (avatarWrap) {
+        // 3. xweb DOM author & avatar parse (when User-Name testid is absent)
+        if (!handle || !name || !avatar) {
+            const rwebAvatar = article.querySelector('[data-testid="Tweet-User-Avatar"]');
+            if (rwebAvatar && !isInsideQuoteFrame(rwebAvatar, article)) {
+                if (!handle) {
+                    const a = rwebAvatar.querySelector('a[href^="/"]');
+                    if (a) handle = normalizeHandle(a.getAttribute('href') || '');
+                }
+                const img = rwebAvatar.querySelector('img[src]');
+                if (img && !avatar) avatar = img.getAttribute('src') || '';
+            }
+
+            // xweb avatar link (`a:has(> .x-avatar)` or `img[src*="profile_images"]`)
+            for (const a of article.querySelectorAll('a[href^="/"]')) {
+                if (isInsideQuoteFrame(a, article)) continue;
+                const href = a.getAttribute('href') || '';
+                const m = /^\/([A-Za-z0-9_]{1,20})\/?$/.exec(href);
+                if (!m) continue;
+                const candHandle = normalizeHandle(m[1]);
+                if (!candHandle) continue;
+
+                // Skip social context retweeter link at top of reposts if we already know the post author from statusPath
+                if (handle && candHandle.toLowerCase() !== handle.toLowerCase()) continue;
+                if (!handle) handle = candHandle;
+
+                if (!avatar) {
+                    const img = a.querySelector('img[src]');
+                    if (img) avatar = img.getAttribute('src') || '';
+                }
+                if (!name) {
+                    const txt = (a.textContent || '').trim();
+                    if (txt && !txt.startsWith('@') && txt.length <= 60) name = txt;
+                }
+                if (handle && name && avatar) break;
+            }
+
             if (!handle) {
-                const a = avatarWrap.querySelector('a[href^="/"]');
-                if (a) handle = normalizeHandle(a.getAttribute('href') || '');
-            }
-            const img = avatarWrap.querySelector('img[src]');
-            if (img) avatar = img.getAttribute('src') || '';
-        }
-
-        // 3. React Fiber enrichment (numeric userId & live following state)
-        const fiberInfo = extractUserFromReactFiber(article);
-        if (fiberInfo) {
-            if (!handle && fiberInfo.handle) handle = fiberInfo.handle;
-            if (!handle || handle.toLowerCase() === (fiberInfo.handle || '').toLowerCase()) {
-                if (fiberInfo.userId) userId = fiberInfo.userId;
-                if (!name && fiberInfo.name) name = fiberInfo.name;
-                if (!avatar && fiberInfo.avatar) avatar = fiberInfo.avatar;
-                if (fiberInfo.following !== undefined) following = fiberInfo.following;
+                for (const sp of article.querySelectorAll('span')) {
+                    if (isInsideQuoteFrame(sp, article)) continue;
+                    const txt = (sp.textContent || '').trim();
+                    if (txt.startsWith('@')) {
+                        const h = normalizeHandle(txt);
+                        if (h) { handle = h; break; }
+                    }
+                }
             }
         }
 
-        // 4. Passive network cache enrichment
+        // 4. xweb Relay store enrichment (authoritative userId, following, display name & avatar)
+        if (tweetId) {
+            const relayInfo = readRelayTweetAuthorById(tweetId);
+            if (relayInfo) {
+                if (!handle && relayInfo.handle) handle = relayInfo.handle;
+                if (!handle || handle.toLowerCase() === (relayInfo.handle || '').toLowerCase()) {
+                    if (relayInfo.userId) userId = relayInfo.userId;
+                    if (!name && relayInfo.name) name = relayInfo.name;
+                    if (!avatar && relayInfo.avatar) avatar = relayInfo.avatar;
+                    if (relayInfo.following !== undefined) following = relayInfo.following;
+                }
+            }
+        }
+
+        // 5. React Fiber enrichment (covers both rweb and xweb)
+        if (!userId || following === undefined) {
+            const fiberInfo = extractUserFromReactFiber(article);
+            if (fiberInfo) {
+                if (!handle && fiberInfo.handle) handle = fiberInfo.handle;
+                if (!handle || handle.toLowerCase() === (fiberInfo.handle || '').toLowerCase()) {
+                    if (!userId && fiberInfo.userId) userId = fiberInfo.userId;
+                    if (!name && fiberInfo.name) name = fiberInfo.name;
+                    if (!avatar && fiberInfo.avatar) avatar = fiberInfo.avatar;
+                    if (following === undefined && fiberInfo.following !== undefined) following = fiberInfo.following;
+                }
+            }
+        }
+
+        // 6. Passive network cache enrichment
         const cached = lookupCachedUser(handle, userId);
         if (cached) {
             if (!handle && cached.handle) handle = cached.handle;
@@ -1568,14 +1842,14 @@
             if (following === undefined && cached.following !== undefined) following = cached.following;
         }
 
-        // 5. Optional snippet capture for local block ledger
+        // 7. Optional post text snippet (rweb [data-testid="tweetText"] or xweb whitespace-pre-wrap)
         let snippet = '';
         if (config.recordSnippet) {
-            const textNode = article.querySelector('[data-testid="tweetText"]');
+            const textNode = article.querySelector('[data-testid="tweetText"]')
+                || Array.from(article.querySelectorAll('div[dir="auto"][class~="whitespace-pre-wrap"]:not(form *)')).find((n) => !isInsideQuoteFrame(n, article));
             if (textNode) snippet = (textNode.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 84);
         }
 
-        const isRetweet = Boolean(article.querySelector('[data-testid="socialContext"]'));
         if (!handle && !userId) return null;
 
         return {
@@ -1584,7 +1858,6 @@
             name: name || handle || userId,
             avatar,
             following: Boolean(following),
-            isRetweet,
             snippet,
             source: 'tweet',
         };
@@ -1598,9 +1871,17 @@
         let userId = '';
         let following = false;
 
-        for (const a of cell.querySelectorAll('a[href^="/"]')) {
-            const h = normalizeHandle(a.getAttribute('href') || '');
-            if (h) { handle = h; break; }
+        // xweb user row often carries data-href="/<handle>"
+        const dh = cell.getAttribute('data-href') || '';
+        if (/^\/[A-Za-z0-9_]{1,20}\/?$/.test(dh)) {
+            handle = normalizeHandle(dh);
+        }
+
+        if (!handle) {
+            for (const a of cell.querySelectorAll('a[href^="/"]')) {
+                const h = normalizeHandle(a.getAttribute('href') || '');
+                if (h) { handle = h; break; }
+            }
         }
         if (!handle) {
             for (const sp of cell.querySelectorAll('span')) {
@@ -1612,7 +1893,6 @@
             }
         }
 
-        // Parse exact numeric userId and following flag from X's "<uid>-follow" / "<uid>-unfollow" button
         const followBtn = cell.querySelector('button[data-testid$="-follow"], button[data-testid$="-unfollow"]');
         if (followBtn) {
             const m = (followBtn.getAttribute('data-testid') || '').match(/^(\d+)-(follow|unfollow)$/);
@@ -1620,14 +1900,22 @@
                 userId = m[1];
                 following = m[2] === 'unfollow';
             }
+        } else {
+            // xweb text fallback for Following Guard before GraphQL cache warms up
+            for (const b of cell.querySelectorAll('button[data-slot="xds-button"]')) {
+                if (FOLLOWING_BTN_TEXT_RE.test((b.textContent || '').trim())) {
+                    following = true;
+                    break;
+                }
+            }
         }
 
-        const firstLink = cell.querySelector('a[href^="/"] span');
+        const firstLink = cell.querySelector('a[href^="/"] span') || cell.querySelector('span[dir="ltr"], span');
         if (firstLink) {
             const txt = (firstLink.textContent || '').trim();
             if (txt && !txt.startsWith('@')) name = txt;
         }
-        const img = cell.querySelector('img[src*="profile_images"]');
+        const img = cell.querySelector('img[src*="profile_images"], .x-avatar img[src]');
         if (img) avatar = img.getAttribute('src') || '';
 
         const fiberInfo = extractUserFromReactFiber(cell);
@@ -1660,10 +1948,12 @@
         let avatar = '';
         let following = false;
 
-        const nameContainer = document.querySelector('[data-testid="UserName"]');
+        const nameContainer = document.querySelector('[data-testid="UserName"]')
+            || document.querySelector('main [class*="--profile-avatar-size:"] h1, main [class*="--profile-avatar-size:"] h2');
         if (nameContainer) {
-            const firstSpan = nameContainer.querySelector('span');
-            if (firstSpan) name = (firstSpan.textContent || '').trim();
+            const firstSpan = nameContainer.querySelector('span') || nameContainer;
+            const txt = (firstSpan.textContent || '').trim();
+            if (txt && !txt.startsWith('@')) name = txt;
         }
 
         const followBtn = document.querySelector('[data-testid="placementTracking"] button[data-testid$="-follow"], [data-testid="placementTracking"] button[data-testid$="-unfollow"]');
@@ -1673,9 +1963,20 @@
                 userId = m[1];
                 following = m[2] === 'unfollow';
             }
+        } else {
+            const xwebHeader = document.querySelector('main [class*="--profile-avatar-size:"]');
+            if (xwebHeader) {
+                for (const b of xwebHeader.querySelectorAll('button[data-slot="xds-button"]')) {
+                    if (FOLLOWING_BTN_TEXT_RE.test((b.textContent || '').trim())) {
+                        following = true;
+                        break;
+                    }
+                }
+            }
         }
 
-        const avatarImg = document.querySelector(`[data-testid="UserAvatar-Container-${pathHandle}"] img[src]`);
+        const avatarImg = document.querySelector(`[data-testid="UserAvatar-Container-${pathHandle}"] img[src]`)
+            || document.querySelector('main [class*="--profile-avatar-size:"] .x-avatar img[src], main [class*="--profile-avatar-size:"] img[src*="profile_images"]');
         if (avatarImg) avatar = avatarImg.getAttribute('src') || '';
 
         const cached = lookupCachedUser(pathHandle, userId);
@@ -1705,9 +2006,15 @@
         let avatar = '';
         let following = false;
 
-        for (const a of card.querySelectorAll('a[href^="/"]')) {
-            const h = normalizeHandle(a.getAttribute('href') || '');
-            if (h) { handle = h; break; }
+        const xwebAvatarLink = safeQuery(card, 'a:has(> .x-avatar)[href^="/"]');
+        if (xwebAvatarLink) {
+            handle = normalizeHandle(xwebAvatarLink.getAttribute('href') || '');
+        }
+        if (!handle) {
+            for (const a of card.querySelectorAll('a[href^="/"]')) {
+                const h = normalizeHandle(a.getAttribute('href') || '');
+                if (h) { handle = h; break; }
+            }
         }
         const followBtn = card.querySelector('button[data-testid$="-follow"], button[data-testid$="-unfollow"]');
         if (followBtn) {
@@ -1716,8 +2023,15 @@
                 userId = m[1];
                 following = m[2] === 'unfollow';
             }
+        } else {
+            for (const b of card.querySelectorAll('button[data-slot="xds-button"]')) {
+                if (FOLLOWING_BTN_TEXT_RE.test((b.textContent || '').trim())) {
+                    following = true;
+                    break;
+                }
+            }
         }
-        const img = card.querySelector('img[src*="profile_images"]');
+        const img = card.querySelector('img[src*="profile_images"], .x-avatar img[src]');
         if (img) avatar = img.getAttribute('src') || '';
         const nameSpan = card.querySelector('a[href^="/"] span');
         if (nameSpan && !(nameSpan.textContent || '').trim().startsWith('@')) {
@@ -1735,27 +2049,14 @@
     }
 
     /* =========================================================================
-     * 5. Official X Same-Origin REST v1.1 Channel (Undo / UserCell / API Mode)
+     * 5. Official X REST v1.1 Channel (Dual-Endpoint: /i/api + api.x.com)
      * ========================================================================= */
 
-    async function callOfficialXRestApi(endpoint, params) {
-        const ct0 = getCookie('ct0');
-        if (!ct0) {
-            return { ok: false, status: 401, reason: 'unauth', message: t('errUnauth') };
-        }
-
-        const body = new URLSearchParams();
-        for (const [k, v] of Object.entries(params || {})) {
-            if (v !== undefined && v !== null && String(v) !== '') {
-                body.set(k, String(v));
-            }
-        }
-
+    async function callSingleXRestEndpoint(fullUrl, bodyStr, ct0) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
-
         try {
-            const res = await rawFetch(`${location.origin}${endpoint}`, {
+            const res = await rawFetch(fullUrl, {
                 method: 'POST',
                 credentials: 'include',
                 signal: controller.signal,
@@ -1767,7 +2068,7 @@
                     'x-twitter-client-language': liveClientLang || 'en',
                     'content-type': 'application/x-www-form-urlencoded',
                 },
-                body: body.toString(),
+                body: bodyStr,
             });
 
             if (res.status === 429) {
@@ -1801,24 +2102,49 @@
         }
     }
 
+    async function callOfficialXRestApi(restPath, params) {
+        const ct0 = getCookie('ct0');
+        if (!ct0) {
+            return { ok: false, status: 401, reason: 'unauth', message: t('errUnauth') };
+        }
+
+        const body = new URLSearchParams();
+        for (const [k, v] of Object.entries(params || {})) {
+            if (v !== undefined && v !== null && String(v) !== '') body.set(k, String(v));
+        }
+        const bodyStr = body.toString();
+
+        // Try same-origin /i/api first, and fallback to api.x.com on xweb if 404
+        const primaryUrl = `${location.origin}/i/api${restPath}`;
+        const primary = await callSingleXRestEndpoint(primaryUrl, bodyStr, ct0);
+        if (primary.ok || primary.status === 429 || primary.status === 401) return primary;
+
+        if (isXwebStack() && (primary.status === 404 || primary.status === 0)) {
+            const altUrl = `https://api.x.com${restPath}`;
+            const alt = await callSingleXRestEndpoint(altUrl, bodyStr, ct0);
+            if (alt.ok || alt.status === 429) return alt;
+        }
+        return primary;
+    }
+
     async function apiBlockUser(user) {
-        return callOfficialXRestApi('/i/api/1.1/blocks/create.json', user.userId ? { user_id: user.userId } : { screen_name: user.handle });
+        return callOfficialXRestApi('/1.1/blocks/create.json', user.userId ? { user_id: user.userId } : { screen_name: user.handle });
     }
 
     async function apiUnblockUser(user) {
-        return callOfficialXRestApi('/i/api/1.1/blocks/destroy.json', user.userId ? { user_id: user.userId } : { screen_name: user.handle });
+        return callOfficialXRestApi('/1.1/blocks/destroy.json', user.userId ? { user_id: user.userId } : { screen_name: user.handle });
     }
 
     async function apiMuteUser(user) {
-        return callOfficialXRestApi('/i/api/1.1/mutes/users/create.json', user.userId ? { user_id: user.userId } : { screen_name: user.handle });
+        return callOfficialXRestApi('/1.1/mutes/users/create.json', user.userId ? { user_id: user.userId } : { screen_name: user.handle });
     }
 
     async function apiUnmuteUser(user) {
-        return callOfficialXRestApi('/i/api/1.1/mutes/users/destroy.json', user.userId ? { user_id: user.userId } : { screen_name: user.handle });
+        return callOfficialXRestApi('/1.1/mutes/users/destroy.json', user.userId ? { user_id: user.userId } : { screen_name: user.handle });
     }
 
     /* =========================================================================
-     * 6. Zero-Flicker Stealth Native UI Pipeline (Official Client & Redux Sync)
+     * 6. Dual-Stack Zero-Flicker Stealth Native UI Pipeline (xweb + rweb)
      * ========================================================================= */
 
     function safeClick(node) {
@@ -1835,6 +2161,20 @@
         }
     }
 
+    function dispatchPointerOpen(node) {
+        if (!node || !node.isConnected) return;
+        try {
+            if (typeof PointerEvent === 'function') {
+                node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, pointerType: 'mouse', button: 0, buttons: 1 }));
+            }
+            node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, composed: true, button: 0, buttons: 1 }));
+            if (typeof PointerEvent === 'function') {
+                node.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, composed: true, pointerType: 'mouse', button: 0, buttons: 0 }));
+            }
+            node.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, composed: true, button: 0, buttons: 0 }));
+        } catch (_) {}
+    }
+
     function sendEscapeKey() {
         try {
             const evt = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true });
@@ -1843,14 +2183,15 @@
         } catch (_) {}
     }
 
-    function getLayersRoot() {
-        return document.getElementById('layers') || document.body;
+    function getPortalObservationRoot() {
+        // In xweb, Base UI portals mount directly under body or body > .contents (no #layers)
+        if (isXwebStack()) return document.body || document.documentElement;
+        return document.getElementById('layers') || document.body || document.documentElement;
     }
 
     function enableStealthLayers() {
         clearTimeout(stealthGuardTimer);
         document.documentElement.classList.add('xqb-stealth-active');
-        // Hard watchdog guarantees #layers can never stay invisible on unexpected errors
         stealthGuardTimer = setTimeout(() => {
             document.documentElement.classList.remove('xqb-stealth-active');
         }, STEALTH_HARD_GUARD_MS);
@@ -1878,7 +2219,7 @@
             let done = false;
             let pollId = null;
             let timerId = null;
-            const root = observeRoot || getLayersRoot() || document.documentElement;
+            const root = observeRoot || getPortalObservationRoot();
 
             const finish = (val) => {
                 if (done) return;
@@ -1901,9 +2242,8 @@
         });
     }
 
-    function waitForElementGone(selector, timeoutMs = 450) {
-        const root = getLayersRoot();
-        if (!root || !root.querySelector(selector)) return Promise.resolve(true);
+    function waitForElementGone(checkPresentFn, timeoutMs = 480) {
+        if (!checkPresentFn()) return Promise.resolve(true);
         return new Promise((resolve) => {
             let done = false;
             const finish = (val) => {
@@ -1914,79 +2254,213 @@
                 resolve(val);
             };
             const obs = new MutationObserver(() => {
-                if (!root.querySelector(selector)) finish(true);
+                if (!checkPresentFn()) finish(true);
             });
-            obs.observe(root, { childList: true, subtree: true });
+            obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
             const tid = setTimeout(() => finish(false), timeoutMs);
         });
     }
 
-    function findBlockMenuItemInLayers(expectedHandle) {
-        const layers = getLayersRoot();
-        if (!layers) return { item: null, alreadyBlocked: false, mismatch: false };
-
-        if (layers.querySelector('[data-testid="unblock"]')) {
-            return { item: null, alreadyBlocked: true, mismatch: false };
+    function queryOpenMenuItems() {
+        const out = [];
+        // New xweb (XDS / Base UI)
+        document.querySelectorAll('[data-base-ui-portal] [data-slot="xds-menu-content"] [data-slot="xds-menu-item"], [data-slot="xds-menu-content"] [role="menuitem"]').forEach((n) => {
+            if (!out.includes(n)) out.push(n);
+        });
+        // Classic rweb (#layers Dropdown / sheetDialog)
+        const layers = document.getElementById('layers');
+        if (layers) {
+            layers.querySelectorAll('[data-testid="Dropdown"] [role="menuitem"], [data-testid="sheetDialog"] [role="menuitem"], [role="menu"] [role="menuitem"]').forEach((n) => {
+                if (!out.includes(n)) out.push(n);
+            });
         }
-
-        let item = layers.querySelector('[data-testid="block"]');
-        if (!item) {
-            const items = layers.querySelectorAll('[data-testid="Dropdown"] [role="menuitem"], [role="menu"] [role="menuitem"]');
-            for (const cand of items) {
-                const txt = (cand.textContent || '').trim();
-                if (!txt || UNBLOCK_MENU_TEXT_RE.test(txt)) continue;
-                if (BLOCK_MENU_TEXT_RE.test(txt)) { item = cand; break; }
-            }
+        // Generic portal fallback
+        if (out.length === 0) {
+            document.querySelectorAll('[data-base-ui-portal] [role="menuitem"], [role="menu"] [role="menuitem"]').forEach((n) => {
+                if (!n.closest('#xqb-root') && !out.includes(n)) out.push(n);
+            });
         }
-        if (!item) return { item: null, alreadyBlocked: false, mismatch: false };
-
-        // Anti-misblock invariant: if menu displays an @handle, it MUST strictly match our target
-        if (expectedHandle) {
-            const txt = (item.textContent || '').trim();
-            const mentionMatch = txt.match(/@([A-Za-z0-9_]{1,15})/);
-            if (mentionMatch && mentionMatch[1].toLowerCase() !== expectedHandle.toLowerCase()) {
-                return { item: null, alreadyBlocked: false, mismatch: true, actualHandle: mentionMatch[1] };
-            }
-        }
-        return { item, alreadyBlocked: false, mismatch: false };
+        return out;
     }
 
-    function findMuteMenuItemInLayers(expectedHandle) {
-        const layers = getLayersRoot();
-        if (!layers) return { item: null, alreadyMuted: false };
-        const items = layers.querySelectorAll('[data-testid="Dropdown"] [role="menuitem"], [role="menu"] [role="menuitem"]');
+    function hasOpenMenuOrDialog() {
+        return Boolean(
+            document.querySelector(
+                '[data-base-ui-portal] [data-slot="xds-menu-content"], ' +
+                '[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"], ' +
+                '#layers [data-testid="Dropdown"], ' +
+                '#layers [role="menu"], ' +
+                '#layers [data-testid="confirmationSheetDialog"]'
+            )
+        );
+    }
+
+    function hasOpenConfirmDialog() {
+        return Boolean(
+            document.querySelector(
+                '[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"], ' +
+                '#layers [data-testid="confirmationSheetDialog"]'
+            )
+        );
+    }
+
+    function findBlockMenuItemInPortals(expectedHandle) {
+        const layers = document.getElementById('layers');
+        if (layers?.querySelector('[data-testid="unblock"]')) {
+            return { item: null, alreadyBlocked: true, mismatch: false, actionWord: '' };
+        }
+
+        const items = queryOpenMenuItems();
+        let item = layers?.querySelector('[data-testid="block"]') || null;
+
+        // 1. xweb language-agnostic icon match (`[data-icon="icon-block"]` / `use[href="#icon-block"]`)
+        if (!item) {
+            for (const cand of items) {
+                if (cand.getAttribute('aria-disabled') === 'true') continue;
+                if (hasSvgIconRef(cand, XWEB_BLOCK_ICON_SELECTOR, '#icon-block')) {
+                    const txt = (cand.textContent || '').trim();
+                    if (UNBLOCK_MENU_TEXT_RE.test(txt)) {
+                        return { item: null, alreadyBlocked: true, mismatch: false, actionWord: '' };
+                    }
+                    item = cand;
+                    break;
+                }
+            }
+        }
+
+        // 2. Global text-matcher fallback across all menu items
+        if (!item) {
+            for (const cand of items) {
+                if (cand.getAttribute('aria-disabled') === 'true') continue;
+                const txt = (cand.textContent || '').trim();
+                if (!txt) continue;
+                if (UNBLOCK_MENU_TEXT_RE.test(txt)) {
+                    return { item: null, alreadyBlocked: true, mismatch: false, actionWord: '' };
+                }
+                if (BLOCK_MENU_TEXT_RE.test(txt)) {
+                    item = cand;
+                    break;
+                }
+            }
+        }
+
+        if (!item) return { item: null, alreadyBlocked: false, mismatch: false, actionWord: '' };
+
+        // Anti-misblock invariant: if menu item shows an @handle, it MUST match expectedHandle
+        const itemText = (item.textContent || '').trim();
+        const mentionMatch = itemText.match(/@([A-Za-z0-9_]{1,20})/);
+        if (expectedHandle && mentionMatch && mentionMatch[1].toLowerCase() !== expectedHandle.toLowerCase()) {
+            return { item: null, alreadyBlocked: false, mismatch: true, actualHandle: mentionMatch[1], actionWord: '' };
+        }
+
+        const actionWord = mentionMatch ? normalizeActionWord(itemText.replace(mentionMatch[0], '')) : '';
+        return { item, alreadyBlocked: false, mismatch: false, actionWord };
+    }
+
+    function findMuteMenuItemInPortals(expectedHandle) {
+        const items = queryOpenMenuItems();
+        let fallbackCand = null;
         for (const cand of items) {
+            if (cand.getAttribute('aria-disabled') === 'true') continue;
             if (cand.getAttribute('data-testid') === 'block' || cand.getAttribute('data-testid') === 'unblock') continue;
+            if (hasSvgIconRef(cand, XWEB_BLOCK_ICON_SELECTOR, '#icon-block')) continue;
             const txt = (cand.textContent || '').trim();
             if (!txt) continue;
+            if (MUTE_CONVERSATION_RE.test(txt)) continue;
             if (UNMUTE_MENU_TEXT_RE.test(txt)) return { item: null, alreadyMuted: true };
-            if (MUTE_MENU_TEXT_RE.test(txt)) {
-                const mentionMatch = txt.match(/@([A-Za-z0-9_]{1,15})/);
-                if (expectedHandle && mentionMatch && mentionMatch[1].toLowerCase() !== expectedHandle.toLowerCase()) {
-                    continue;
+
+            const iconMatch = hasSvgIconRef(cand, XWEB_MUTE_ICON_SELECTOR);
+            const textMatch = MUTE_MENU_TEXT_RE.test(txt);
+            if (iconMatch || textMatch) {
+                const mentionMatch = txt.match(/@([A-Za-z0-9_]{1,20})/);
+                if (expectedHandle && mentionMatch) {
+                    if (mentionMatch[1].toLowerCase() !== expectedHandle.toLowerCase()) continue;
+                    return { item: cand, alreadyMuted: false };
                 }
-                return { item: cand, alreadyMuted: false };
+                if (textMatch) return { item: cand, alreadyMuted: false };
+                if (!fallbackCand) fallbackCand = cand;
             }
         }
-        return { item: null, alreadyMuted: false };
+        return { item: fallbackCand, alreadyMuted: false };
     }
 
-    function findNotInterestedMenuItemInLayers() {
-        const layers = getLayersRoot();
-        if (!layers) return null;
-        const items = layers.querySelectorAll('[data-testid="Dropdown"] [role="menuitem"], [role="menu"] [role="menuitem"]');
-        for (const cand of items) {
+    function findNotInterestedMenuItemInPortals() {
+        for (const cand of queryOpenMenuItems()) {
+            if (cand.getAttribute('aria-disabled') === 'true') continue;
             const txt = (cand.textContent || '').trim();
             if (txt && NOT_INTERESTED_MENU_TEXT_RE.test(txt)) return cand;
         }
         return null;
     }
 
+    function findConfirmDialogAndButton(expectedHandle, expectedActionWord = '', isUnblock = false) {
+        // 1. Classic rweb confirmation sheet
+        const rwebBtn = document.querySelector('#layers [data-testid="confirmationSheetDialog"] [data-testid="confirmationSheetConfirm"]');
+        if (rwebBtn) {
+            return {
+                dialog: rwebBtn.closest('[data-testid="confirmationSheetDialog"]'),
+                button: rwebBtn,
+            };
+        }
+
+        // 2. New xweb (XDS / Base UI) modal surface destructive confirm button (block mode)
+        if (!isUnblock) {
+            const xwebDestructive = document.querySelector(XWEB_CONFIRM_BTN_SELECTOR);
+            if (xwebDestructive) {
+                return {
+                    dialog: xwebDestructive.closest('[role="dialog"], [data-slot="xds-modal-surface"]'),
+                    button: xwebDestructive,
+                };
+            }
+        }
+
+        // 3. xweb fallback: match button in modal footer actions by exact/contained action word or block/unblock regex
+        const modal = document.querySelector('[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"], [data-base-ui-portal] [role="dialog"]');
+        if (modal) {
+            const buttons = modal.querySelectorAll('[data-slot="xds-modal-footer-actions"] button, button[data-slot="xds-button"], button');
+            for (const btn of buttons) {
+                const btxt = (btn.textContent || '').trim();
+                if (!btxt) continue;
+                if (isUnblock) {
+                    if (UNBLOCK_MENU_TEXT_RE.test(btxt)) {
+                        return { dialog: modal, button: btn };
+                    }
+                    continue;
+                }
+                const normBtn = normalizeActionWord(btxt);
+                if (expectedActionWord && normBtn.length >= 2 && (normBtn === expectedActionWord || expectedActionWord.includes(normBtn))) {
+                    return { dialog: modal, button: btn };
+                }
+                if (BLOCK_MENU_TEXT_RE.test(btxt) && !UNBLOCK_MENU_TEXT_RE.test(btxt)) {
+                    return { dialog: modal, button: btn };
+                }
+            }
+        }
+
+        // Handle-only diagnostic return when waiting for confirm dialog itself (confirm mode)
+        if (expectedHandle === '__DIALOG_ONLY__') {
+            const dlg = document.querySelector('#layers [data-testid="confirmationSheetDialog"], [data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"]');
+            if (dlg) return { dialog: dlg, button: null };
+        }
+        return null;
+    }
+
     function tryClickNativeToastUndo() {
-        const layers = getLayersRoot();
-        if (!layers) return false;
-        for (const toastNode of layers.querySelectorAll('[data-testid="toast"]')) {
-            for (const b of toastNode.querySelectorAll('button, [role="button"]')) {
+        // 1. Classic rweb toast
+        const layers = document.getElementById('layers');
+        if (layers) {
+            for (const toastNode of layers.querySelectorAll('[data-testid="toast"]')) {
+                for (const b of toastNode.querySelectorAll('button, [role="button"]')) {
+                    if (UNDO_TOAST_BTN_RE.test((b.textContent || '').trim())) {
+                        safeClick(b);
+                        return true;
+                    }
+                }
+            }
+        }
+        // 2. New xweb Sonner toast
+        for (const toastNode of document.querySelectorAll('[data-sonner-toast]')) {
+            for (const b of toastNode.querySelectorAll('button[data-slot="xds-button"], button')) {
                 if (UNDO_TOAST_BTN_RE.test((b.textContent || '').trim())) {
                     safeClick(b);
                     return true;
@@ -1997,15 +2471,30 @@
     }
 
     async function closeAnyStrayMenu() {
-        const layers = getLayersRoot();
-        if (!layers) return;
-        if (layers.querySelector('[data-testid="Dropdown"], [role="menu"], [data-testid="confirmationSheetDialog"]')) {
-            sendEscapeKey();
-            await sleep(45);
-            const mask = layers.querySelector('[data-testid="mask"]');
-            if (mask) safeClick(mask);
-            await sleep(45);
+        if (!hasOpenMenuOrDialog()) return;
+        sendEscapeKey();
+        await sleep(50);
+        const mask = document.querySelector('#layers [data-testid="mask"], [data-base-ui-portal] [data-slot="xds-modal-backdrop"]');
+        if (mask && hasOpenMenuOrDialog()) safeClick(mask);
+        await sleep(50);
+    }
+
+    async function openNativeMenuWithFallback(triggerBtn, root) {
+        // Phase 1: Standard click (opens both rweb & Base UI triggers without double-toggling)
+        safeClick(triggerBtn);
+        let firstItem = await waitForDomMatch(() => queryOpenMenuItems()[0] || null, 240, root);
+        if (firstItem) return firstItem;
+
+        // Phase 2: Pointer event sequence fallback (for pointerdown-driven menu triggers)
+        if (triggerBtn.isConnected) {
+            dispatchPointerOpen(triggerBtn);
+            firstItem = await waitForDomMatch(() => queryOpenMenuItems()[0] || null, 180, root);
+            if (!firstItem && triggerBtn.isConnected) {
+                safeClick(triggerBtn);
+                firstItem = await waitForDomMatch(() => queryOpenMenuItems()[0] || null, STEALTH_STEP_TIMEOUT_MS - 420, root);
+            }
         }
+        return firstItem;
     }
 
     async function runNativeMenuPipeline(triggerBtn, user, actionKind = 'block', stopAtConfirm = false) {
@@ -2015,45 +2504,38 @@
 
         const savedScrollY = window.scrollY;
         const savedScrollX = window.scrollX;
-        const layers = getLayersRoot();
+        const obsRoot = getPortalObservationRoot();
 
         await closeAnyStrayMenu();
         enableStealthLayers();
 
         const netPromise = (actionKind === 'block' || actionKind === 'mute') && !stopAtConfirm
-            ? waitForNetworkMutation(actionKind, 'create', 2400)
+            ? waitForNetworkMutation(actionKind, 'create', 2600)
             : null;
 
         try {
-            // Step 1: Open X native overflow menu
-            safeClick(triggerBtn);
-
-            // Step 2: Event-driven wait for menu items (typically 16-55ms)
-            const dropdown = await waitForDomMatch(
-                () => layers.querySelector('[data-testid="Dropdown"] [role="menuitem"], [role="menu"] [role="menuitem"]'),
-                STEALTH_STEP_TIMEOUT_MS,
-                layers
-            );
-            if (!dropdown) {
+            // Step 1 & 2: Open native overflow menu and await menu items
+            const firstItem = await openNativeMenuWithFallback(triggerBtn, obsRoot);
+            if (!firstItem) {
                 sendEscapeKey();
                 return { ok: false, reason: 'menu_timeout', message: t('errMenuTimeout') };
             }
 
             // Step 3: Resolve target menu action with safety verification
             if (actionKind === 'not_interested') {
-                const niItem = findNotInterestedMenuItemInLayers();
+                const niItem = findNotInterestedMenuItemInPortals();
                 if (!niItem) {
                     sendEscapeKey();
                     return { ok: false, reason: 'no_option', message: t('errNoNotInterested') };
                 }
                 pulseSuppressNativeToast(1800);
                 safeClick(niItem);
-                await waitForElementGone('[data-testid="Dropdown"]', 320);
+                await waitForElementGone(() => queryOpenMenuItems().length > 0, 340);
                 return { ok: true, channel: 'stealth' };
             }
 
             if (actionKind === 'mute') {
-                const foundMute = findMuteMenuItemInLayers(user.handle);
+                const foundMute = findMuteMenuItemInPortals(user.handle);
                 if (foundMute.alreadyMuted) {
                     sendEscapeKey();
                     return { ok: false, reason: 'already_muted', message: t('errAlreadyMuted', { h: user.handle }) };
@@ -2064,7 +2546,8 @@
                 }
                 pulseSuppressNativeToast(2400);
                 safeClick(foundMute.item);
-                await waitForElementGone('[data-testid="Dropdown"]', 360);
+                await waitForElementGone(() => queryOpenMenuItems().length > 0, 360);
+                disableStealthLayers();
                 const netRes = netPromise ? await Promise.race([netPromise, sleep(420).then(() => null)]) : null;
                 if (netRes && netRes.status === 429) {
                     return { ok: false, reason: 'rate_limit', message: t('errRateLimit') };
@@ -2073,7 +2556,7 @@
             }
 
             // actionKind === 'block'
-            const foundBlock = findBlockMenuItemInLayers(user.handle);
+            const foundBlock = findBlockMenuItemInPortals(user.handle);
             if (foundBlock.alreadyBlocked) {
                 sendEscapeKey();
                 return { ok: false, reason: 'already_blocked', message: t('errAlreadyBlocked', { h: user.handle }) };
@@ -2094,55 +2577,62 @@
             // Confirm Mode: reveal X's official red confirmation sheet for manual approval
             if (stopAtConfirm) {
                 safeClick(foundBlock.item);
-                const dlg = await waitForDomMatch(
-                    () => layers.querySelector('[data-testid="confirmationSheetDialog"]'),
+                const match = await waitForDomMatch(
+                    () => findConfirmDialogAndButton(user.handle, foundBlock.actionWord) || findConfirmDialogAndButton('__DIALOG_ONLY__'),
                     STEALTH_STEP_TIMEOUT_MS,
-                    layers
+                    obsRoot
                 );
                 disableStealthLayers();
-                if (dlg) {
-                    const confirmBtn = dlg.querySelector('[data-testid="confirmationSheetConfirm"]');
-                    if (confirmBtn) {
-                        confirmBtn.addEventListener('click', () => {
-                            const entry = recordBlockSuccess(user, 'block', 'confirm');
-                            undoStack.push({ entry, affectedNodes: [], undone: false, toast: null });
-                            if (undoStack.length > MAX_UNDO_STACK) undoStack.shift();
-                            if (config.cascadeHideSameUser && user.handle && user.source !== 'profile') {
-                                setTimeout(() => {
-                                    const extra = collectSameUserTweetCells(user.handle, null);
-                                    if (extra.length > 0) hideNodesSmoothly(extra);
-                                }, 140);
-                            }
-                        }, { once: true });
-                    }
+                if (match?.button) {
+                    match.button.addEventListener('click', () => {
+                        const entry = recordBlockSuccess(user, 'block', 'confirm');
+                        undoStack.push({ entry, affectedNodes: [], undone: false, toast: null });
+                        if (undoStack.length > MAX_UNDO_STACK) undoStack.shift();
+                        if (config.cascadeHideSameUser && user.handle && user.source !== 'profile') {
+                            setTimeout(() => {
+                                const extra = collectSameUserTweetCells(user.handle, null);
+                                if (extra.length > 0) hideNodesSmoothly(extra);
+                            }, 140);
+                        }
+                    }, { once: true });
                 }
                 return { ok: true, channel: 'confirm', awaitingUserConfirm: true };
             }
 
-            // Default Stealth Mode: click native Block -> verify dialog -> click Confirm
+            // Default Stealth Mode: click native Block -> verify confirmation modal -> click Confirm
             safeClick(foundBlock.item);
 
-            const confirmBtn = await waitForDomMatch(
-                () => layers.querySelector('[data-testid="confirmationSheetDialog"] [data-testid="confirmationSheetConfirm"]'),
+            const match = await waitForDomMatch(
+                () => findConfirmDialogAndButton(user.handle, foundBlock.actionWord),
                 STEALTH_STEP_TIMEOUT_MS,
-                layers
+                obsRoot
             );
-            if (!confirmBtn) {
+            if (!match || !match.button) {
                 sendEscapeKey();
                 return { ok: false, reason: 'confirm_timeout', message: t('errConfirmTimeout') };
             }
 
-            const dialog = confirmBtn.closest('[data-testid="confirmationSheetDialog"]');
-            const dialogHeading = dialog ? ((dialog.querySelector('h1, [role="heading"]')?.textContent || dialog.textContent || '').slice(0, 140)) : '';
-            if (dialogHeading && DANGEROUS_DIALOG_RE.test(dialogHeading) && !BLOCK_MENU_TEXT_RE.test(dialogHeading)) {
-                sendEscapeKey();
-                return { ok: false, reason: 'dialog_safety_abort', message: t('errDialogSafety') };
+            // Dual safety verification of confirmation dialog heading & handle
+            const dialog = match.dialog;
+            const headingNode = dialog?.querySelector('h1, h2, [role="heading"]');
+            const dialogHeading = (headingNode?.textContent || dialog?.textContent || '').slice(0, 160);
+            if (dialogHeading) {
+                const mentions = dialogHeading.match(/@([A-Za-z0-9_]{1,20})/g) || [];
+                if (user.handle && mentions.length > 0 && !mentions.some((m) => m.slice(1).toLowerCase() === user.handle.toLowerCase())) {
+                    sendEscapeKey();
+                    return { ok: false, reason: 'dialog_safety_abort', message: t('errDialogSafety') };
+                }
+                if (DANGEROUS_DIALOG_RE.test(dialogHeading) && !BLOCK_MENU_TEXT_RE.test(dialogHeading)) {
+                    sendEscapeKey();
+                    return { ok: false, reason: 'dialog_safety_abort', message: t('errDialogSafety') };
+                }
             }
 
             pulseSuppressNativeToast(2600);
-            safeClick(confirmBtn);
+            safeClick(match.button);
 
-            await waitForElementGone('[data-testid="confirmationSheetDialog"]', 480);
+            await waitForElementGone(hasOpenConfirmDialog, 520);
+            disableStealthLayers();
 
             const netRes = netPromise ? await Promise.race([netPromise, sleep(280).then(() => null)]) : null;
             if (netRes && !netRes.ok) {
@@ -2163,7 +2653,6 @@
             return { ok: false, reason: 'exception', message: err?.message || t('errUnknown') };
         } finally {
             disableStealthLayers();
-            // Restore scroll position if dialog focus caused slight viewport jitter
             requestAnimationFrame(() => {
                 if (Math.abs(window.scrollY - savedScrollY) > 2 && Math.abs(window.scrollY - savedScrollY) < 260) {
                     window.scrollTo(savedScrollX, savedScrollY);
@@ -2178,7 +2667,10 @@
 
     function getTweetCellWrapper(article) {
         if (!article) return null;
-        return article.closest('[data-testid="cellInnerDiv"]') || article;
+        return article.closest('[data-testid="cellInnerDiv"]')
+            || article.closest('li[data-index]')
+            || article.closest('[data-href]')
+            || article;
     }
 
     function hideNodesSmoothly(nodes) {
@@ -2211,14 +2703,14 @@
         const k = handleKey(targetHandle);
         if (!k) return [];
         const out = [];
-        document.querySelectorAll('article[data-testid="tweet"]').forEach((art) => {
-            if (art === excludeArticle) return;
+        for (const art of findAllTweetArticles(document)) {
+            if (art === excludeArticle) continue;
             const info = extractTweetAuthorInfo(art);
             if (info && handleKey(info.handle) === k) {
                 const cell = getTweetCellWrapper(art);
                 if (cell && !cell.classList.contains('xqb-card-dismissed')) out.push(cell);
             }
-        });
+        }
         return out;
     }
 
@@ -2336,29 +2828,31 @@
         let ok = false;
         let usedNativeChannel = false;
 
-        // 1. Click X's live native Undo button if the toast is still mounted
+        // 1. Click X's live native Undo button (rweb toast or xweb Sonner toast)
         if (Date.now() - entry.ts < 4200 && tryClickNativeToastUndo()) {
             ok = true;
             usedNativeChannel = true;
         }
 
-        // 2. If currently viewing that user's profile page, run stealth native unblock to sync React UI immediately
+        // 2. If currently viewing that user's profile page, run stealth native unblock (rweb & xweb)
         if (!ok && entry.action === 'block' && entry.handle) {
             const pathHandle = normalizeHandle((location.pathname || '').split('/')[1] || '');
             if (pathHandle && pathHandle.toLowerCase() === entry.handle.toLowerCase()) {
-                const unblockBtn = document.querySelector('[data-testid="placementTracking"] button[data-testid$="-unblock"]');
+                const unblockBtn = document.querySelector('[data-testid="placementTracking"] button[data-testid$="-unblock"]')
+                    || Array.from(document.querySelectorAll('main [class*="--profile-avatar-size:"] button[data-slot="xds-button"]'))
+                        .find((b) => !b.classList.contains('xqb-btn') && PROFILE_BLOCKED_BTN_RE.test((b.textContent || '').trim()));
                 if (unblockBtn) {
                     enableStealthLayers();
                     try {
                         safeClick(unblockBtn);
-                        const confirmBtn = await waitForDomMatch(
-                            () => getLayersRoot()?.querySelector('[data-testid="confirmationSheetDialog"] [data-testid="confirmationSheetConfirm"]'),
+                        const match = await waitForDomMatch(
+                            () => findConfirmDialogAndButton(entry.handle, '', true),
                             STEALTH_STEP_TIMEOUT_MS,
-                            getLayersRoot()
+                            getPortalObservationRoot()
                         );
-                        if (confirmBtn) {
-                            safeClick(confirmBtn);
-                            await waitForElementGone('[data-testid="confirmationSheetDialog"]', 420);
+                        if (match?.button) {
+                            safeClick(match.button);
+                            await waitForElementGone(hasOpenConfirmDialog, 460);
                             ok = true;
                             usedNativeChannel = true;
                         }
@@ -2369,7 +2863,7 @@
             }
         }
 
-        // 3. Fallback to official same-origin REST destroy endpoint
+        // 3. Fallback to official REST destroy endpoint
         if (!ok) {
             const apiRes = entry.action === 'mute'
                 ? await apiUnmuteUser(entry)
@@ -2422,9 +2916,7 @@
             }
         }
         const firstActive = historyList.find((h) => h.status === 'active');
-        if (firstActive) {
-            return undoHistoryEntry(firstActive, []);
-        }
+        if (firstActive) return undoHistoryEntry(firstActive, []);
         showToast(t('msgNoUndo'), { tone: 'warn', duration: 1600 });
         return false;
     }
@@ -2474,7 +2966,7 @@
         if (inFlightHandles.has(key)) return;
         inFlightHandles.add(key);
 
-        const primaryCell = cardNode ? (cardNode.matches?.('article[data-testid="tweet"]') ? getTweetCellWrapper(cardNode) : cardNode) : null;
+        const primaryCell = cardNode ? (cardNode.tagName === 'ARTICLE' ? getTweetCellWrapper(cardNode) : cardNode) : null;
         const affectedNodes = [];
         if (primaryCell && user.source !== 'profile' && user.source !== 'hovercard') {
             affectedNodes.push(primaryCell);
@@ -2490,18 +2982,15 @@
         const verbCap = actionKind === 'mute' ? t('verbMuteCap') : (actionKind === 'not_interested' ? t('verbNotInterested') : t('verbBlockCap'));
 
         const result = await enqueueSerialTask(async () => {
-            // Case 1: "Not interested in this post" always uses stealth native menu
             if (actionKind === 'not_interested') {
                 return runNativeMenuPipeline(triggerBtn, user, 'not_interested', false);
             }
 
-            // Case 2: Surfaces without an overflow caret (UserCell / HoverCard) use official REST API
             if (!triggerBtn || !triggerBtn.isConnected) {
                 const apiRes = actionKind === 'mute' ? await apiMuteUser(user) : await apiBlockUser(user);
                 return apiRes.ok ? { ok: true, channel: 'api', serverUser: apiRes.data } : apiRes;
             }
 
-            // Case 3: Direct API mode with automatic stealth native fallback
             if (config.engineMode === 'api' && !stopAtConfirm) {
                 const apiRes = actionKind === 'mute' ? await apiMuteUser(user) : await apiBlockUser(user);
                 if (apiRes.ok) return { ok: true, channel: 'api', serverUser: apiRes.data };
@@ -2509,7 +2998,6 @@
                 return runNativeMenuPipeline(triggerBtn, user, actionKind, false);
             }
 
-            // Case 4 (Default): Zero-flicker stealth native pipeline with REST fallback on menu timeout
             const nativeRes = await runNativeMenuPipeline(triggerBtn, user, actionKind, stopAtConfirm);
             if (nativeRes.ok) return nativeRes;
 
@@ -2538,7 +3026,6 @@
             return;
         }
 
-        // Merge authoritative server user details
         if (result.serverUser) {
             if (result.serverUser.id_str || result.serverUser.userId) {
                 user.userId = String(result.serverUser.id_str || result.serverUser.userId);
@@ -2549,7 +3036,6 @@
             }
         }
 
-        // Cascade-collapse other visible posts from the same author
         if (config.cascadeHideSameUser && (actionKind === 'block' || actionKind === 'mute') && user.handle && user.source !== 'profile') {
             for (const c of collectSameUserTweetCells(user.handle, cardNode)) {
                 if (!affectedNodes.includes(c)) affectedNodes.push(c);
@@ -2598,7 +3084,7 @@
     }
 
     /* =========================================================================
-     * 8. Pixel-Matched Multi-Surface Button Injector & Incremental Observer
+     * 8. Dual-Stack Pixel-Matched Button Injector (xweb XDS + rweb)
      * ========================================================================= */
 
     function stopAllEvent(e) {
@@ -2637,17 +3123,61 @@
         return btn;
     }
 
-    function findOuterCaret(article) {
-        const carets = article.querySelectorAll('button[data-testid="caret"], [data-testid="caret"]');
-        for (const c of carets) {
-            const quoteAncestor = c.closest('[role="link"][tabindex="0"]');
-            if (quoteAncestor && article.contains(quoteAncestor)) continue;
-            return c;
-        }
-        return carets[0] || null;
+    function findAllTweetArticles(scope = document) {
+        const result = [];
+        const seen = new Set();
+
+        const consider = (art) => {
+            if (!art || seen.has(art)) return;
+            // On classic rweb, skip non-tweet <article> nodes such as notifications
+            const tid = art.getAttribute('data-testid');
+            if (tid && tid !== 'tweet') return;
+            // Skip quoted tweets embedded inside xweb [data-slot="embedded-tweet-frame"]
+            if (art.closest(XWEB_QUOTE_FRAME_SELECTOR)) return;
+            // In xweb, a post can wrap an inner <article> inside an outer <article>; always anchor on the outermost one
+            if (art.parentElement?.closest('article')) return;
+            seen.add(art);
+            result.push(art);
+        };
+
+        if (scope.matches?.('article')) consider(scope);
+        scope.querySelectorAll?.('article[data-testid="tweet"], article').forEach(consider);
+        return result;
     }
 
-    // Walk up React Native Web column wrappers to find the horizontal flex-row housing caret/follow buttons
+    function findOuterCaret(article) {
+        if (!article) return null;
+
+        // 1. Classic rweb [data-testid="caret"]
+        for (const c of article.querySelectorAll('button[data-testid="caret"], [data-testid="caret"]')) {
+            if (isInsideQuoteFrame(c, article)) continue;
+            return c;
+        }
+
+        // 2. New xweb: header button containing horizontal three-dots sprite (`icon-more-dots-hor`)
+        let fallbackMore = null;
+        for (const btn of article.querySelectorAll('button[data-slot="xds-menu-trigger"], button')) {
+            if (btn.classList.contains('xqb-btn') || btn.closest('.xqb-slot')) continue;
+            if (isInsideQuoteFrame(btn, article)) continue;
+            if (hasSvgIconRef(btn, XWEB_MORE_ICON_SELECTOR, '#icon-more-dots-hor')) {
+                if (!btn.closest('[role="group"]')) return btn;
+                if (!fallbackMore) fallbackMore = btn;
+            }
+        }
+        if (fallbackMore) return fallbackMore;
+
+        // 3. xweb fallback: top-header menu trigger (excluding bottom action bar, Grok, and chevron dropdowns)
+        for (const btn of article.querySelectorAll('button[data-slot="xds-menu-trigger"], button[aria-haspopup="menu"]')) {
+            if (btn.classList.contains('xqb-btn') || btn.closest('.xqb-slot')) continue;
+            if (isInsideQuoteFrame(btn, article)) continue;
+            if (btn.closest('[role="group"]')) continue;
+            if (btn.querySelector('[data-icon="icon-chevron-down-sm"], [data-icon="icon-logo-grok"], use[href="#icon-logo-grok"]')) continue;
+            return btn;
+        }
+
+        return null;
+    }
+
     function findFlexRowHostForButton(targetBtn, boundaryNode) {
         let slot = targetBtn;
         let cur = targetBtn.parentElement;
@@ -2681,9 +3211,14 @@
     function decorateTweetArticle(article) {
         if (!article || !article.isConnected) return;
         if (!config.enabled || !config.mountTweets) return;
+        if (article.closest(XWEB_QUOTE_FRAME_SELECTOR)) return;
+        if (article.parentElement?.closest('article')) return;
+
+        const caret = findOuterCaret(article);
+        const existingWrap = article.querySelector('.xqb-slot-tweet');
+        if (!caret) return;
 
         const user = extractTweetAuthorInfo(article);
-        const existingWrap = article.querySelector('.xqb-slot-tweet');
 
         if (user?.handle && config.cascadeHideSameUser) {
             const hk = user.handle.toLowerCase();
@@ -2708,9 +3243,6 @@
                 return;
             }
         }
-
-        const caret = findOuterCaret(article);
-        if (!caret) return;
 
         const { row, beforeSlot } = findFlexRowHostForButton(caret, article);
         if (!row) return;
@@ -2752,7 +3284,6 @@
         const blockBtn = buildQuickActionButton(
             'block',
             (e, btn) => {
-                // Always resolve live author at click time to remain 100% immune to DOM recycling
                 executeQuickAction({
                     user: extractTweetAuthorInfo(article),
                     actionKind: 'block',
@@ -2790,11 +3321,28 @@
         } catch (_) {}
     }
 
+    function findProfileMoreButton() {
+        // 1. Classic rweb profile overflow button
+        const rwebMore = document.querySelector('[data-testid="userActions"]');
+        if (rwebMore) return rwebMore;
+
+        // 2. New xweb profile header overflow button
+        const xwebHeader = document.querySelector('main [class*="--profile-avatar-size:"]');
+        if (xwebHeader) {
+            for (const btn of xwebHeader.querySelectorAll('button[data-slot="xds-menu-trigger"], button')) {
+                if (btn.classList.contains('xqb-btn') || btn.closest('.xqb-slot')) continue;
+                if (hasSvgIconRef(btn, XWEB_MORE_ICON_SELECTOR, '#icon-more-dots-hor')) return btn;
+            }
+        }
+        return null;
+    }
+
     function decorateProfileHeader() {
-        const userActions = document.querySelector('[data-testid="userActions"]');
+        const userActions = findProfileMoreButton();
         if (!userActions) return;
 
-        const existing = userActions.parentElement?.querySelector('.xqb-slot-profile');
+        const hostScope = userActions.closest('main [class*="--profile-avatar-size:"]') || userActions.parentElement;
+        const existing = hostScope?.querySelector('.xqb-slot-profile');
         if (!config.enabled || !config.mountProfile) {
             if (existing) existing.remove();
             return;
@@ -2806,7 +3354,13 @@
             return;
         }
 
-        if (document.querySelector('[data-testid="placementTracking"] button[data-testid$="-unblock"]')) {
+        const profileAlreadyBlocked = Boolean(
+            document.querySelector('[data-testid="placementTracking"] button[data-testid$="-unblock"]')
+            || (hostScope && Array.from(hostScope.querySelectorAll('button[data-slot="xds-button"]')).some(
+                (b) => !b.classList.contains('xqb-btn') && PROFILE_BLOCKED_BTN_RE.test((b.textContent || '').trim())
+            ))
+        );
+        if (profileAlreadyBlocked) {
             if (existing) existing.remove();
             return;
         }
@@ -2816,8 +3370,11 @@
             existing.remove();
         }
 
+        const { row, beforeSlot } = findFlexRowHostForButton(userActions, hostScope);
+        if (!row) return;
+
         const wrap = el('div', {
-            className: 'xqb-slot xqb-slot-profile',
+            className: isXwebStack() ? 'xqb-slot xqb-slot-profile xqb-slot-profile-xweb' : 'xqb-slot xqb-slot-profile',
             dataset: { xqbInjected: '1', xqbHandle: user.handle.toLowerCase(), xqbIcon: config.iconStyle },
         });
 
@@ -2827,7 +3384,7 @@
                 executeQuickAction({
                     user: extractProfileHeaderInfo(),
                     actionKind: 'block',
-                    triggerBtn: document.querySelector('[data-testid="userActions"]'),
+                    triggerBtn: findProfileMoreButton(),
                     actionBtnEl: b,
                     cardNode: null,
                     forceBypassGuard: e.shiftKey,
@@ -2838,7 +3395,7 @@
                 executeQuickAction({
                     user: extractProfileHeaderInfo(),
                     actionKind: 'mute',
-                    triggerBtn: document.querySelector('[data-testid="userActions"]'),
+                    triggerBtn: findProfileMoreButton(),
                     actionBtnEl: b,
                     cardNode: null,
                     forceBypassGuard: e.shiftKey,
@@ -2851,8 +3408,35 @@
         wrap.appendChild(btn);
 
         try {
-            userActions.parentElement.insertBefore(wrap, userActions);
+            if (beforeSlot && beforeSlot.parentElement === row) row.insertBefore(wrap, beforeSlot);
+            else row.appendChild(wrap);
         } catch (_) {}
+    }
+
+    function findAllUserCells(scope = document) {
+        const cells = new Set();
+        const addIfValid = (node) => {
+            if (!node || node.querySelector('article') || node.closest('article')) return;
+            cells.add(node);
+        };
+        if (scope.matches?.('[data-testid="UserCell"]')) addIfValid(scope);
+        scope.querySelectorAll?.('[data-testid="UserCell"]').forEach(addIfValid);
+        // New xweb Who to Follow / Relevant People / Follow List rows
+        safeQueryAll(scope, '[data-who-to-follow] [data-href], section:has(> div > [data-href] .x-avatar) [data-href], li[data-index] [data-href]:has(.x-avatar)').forEach((node) => {
+            const dh = node.getAttribute('data-href') || '';
+            if (/^\/[A-Za-z0-9_]{1,20}\/?$/.test(dh)) addIfValid(node);
+        });
+        return Array.from(cells);
+    }
+
+    function findFollowButtonInContainer(container) {
+        const rwebBtn = container.querySelector('button[data-testid$="-follow"], button[data-testid$="-unfollow"], button[data-testid$="-pending"]');
+        if (rwebBtn) return rwebBtn;
+        // New xweb: rightmost primary/outline XDS button (not our own button, not overflow trigger)
+        const xdsBtns = Array.from(container.querySelectorAll('button[data-slot="xds-button"]')).filter(
+            (b) => !b.classList.contains('xqb-btn') && !b.closest('.xqb-slot') && !hasSvgIconRef(b, XWEB_MORE_ICON_SELECTOR, '#icon-more-dots-hor')
+        );
+        return xdsBtns[xdsBtns.length - 1] || null;
     }
 
     function decorateUserCell(cell) {
@@ -2868,7 +3452,10 @@
             if (existing) existing.remove();
             return;
         }
-        if (cell.querySelector('button[data-testid$="-unblock"]')) {
+        if (
+            cell.querySelector('button[data-testid$="-unblock"]')
+            || Array.from(cell.querySelectorAll('button[data-slot="xds-button"]')).some((b) => !b.classList.contains('xqb-btn') && PROFILE_BLOCKED_BTN_RE.test((b.textContent || '').trim()))
+        ) {
             if (existing) existing.remove();
             return;
         }
@@ -2877,7 +3464,7 @@
             existing.remove();
         }
 
-        const followBtn = cell.querySelector('button[data-testid$="-follow"], button[data-testid$="-unfollow"], button[data-testid$="-pending"]');
+        const followBtn = findFollowButtonInContainer(cell);
         if (!followBtn) return;
 
         const { row, beforeSlot } = findFlexRowHostForButton(followBtn, cell);
@@ -2888,13 +3475,17 @@
             dataset: { xqbInjected: '1', xqbIcon: config.iconStyle },
         });
 
+        const getCellTrigger = () => cell.querySelector('[data-testid="userActions"], [data-testid="caret"]')
+            || Array.from(cell.querySelectorAll('button[data-slot="xds-menu-trigger"], button')).find((b) => !b.classList.contains('xqb-btn') && hasSvgIconRef(b, XWEB_MORE_ICON_SELECTOR, '#icon-more-dots-hor'))
+            || null;
+
         const btn = buildQuickActionButton(
             'block',
             (e, b) => {
                 executeQuickAction({
                     user: extractUserCellInfo(cell),
                     actionKind: 'block',
-                    triggerBtn: cell.querySelector('[data-testid="userActions"], [data-testid="caret"]'),
+                    triggerBtn: getCellTrigger(),
                     actionBtnEl: b,
                     cardNode: cell,
                     forceBypassGuard: e.shiftKey,
@@ -2904,7 +3495,7 @@
                 executeQuickAction({
                     user: extractUserCellInfo(cell),
                     actionKind: 'mute',
-                    triggerBtn: cell.querySelector('[data-testid="userActions"], [data-testid="caret"]'),
+                    triggerBtn: getCellTrigger(),
                     actionBtnEl: b,
                     cardNode: cell,
                     forceBypassGuard: e.shiftKey,
@@ -2926,6 +3517,19 @@
         } catch (_) {}
     }
 
+    function findAllHoverCards(scope = document) {
+        const cards = new Set();
+        if (scope.matches?.('[data-testid="HoverCard"]')) cards.add(scope);
+        scope.querySelectorAll?.('[data-testid="HoverCard"]').forEach((c) => cards.add(c));
+        // New xweb Base UI hover card shell
+        safeQueryAll(scope, '[data-base-ui-portal] [role="presentation"] [data-base-ui-focusable]').forEach((shell) => {
+            if (safeQuery(shell, 'a:has(> .x-avatar)') && shell.querySelector('a[href$="/following"]')) {
+                cards.add(shell);
+            }
+        });
+        return Array.from(cards);
+    }
+
     function decorateHoverCard(card) {
         if (!card || !card.isConnected) return;
         const existing = card.querySelector('.xqb-slot-hovercard');
@@ -2939,7 +3543,10 @@
             if (existing) existing.remove();
             return;
         }
-        if (card.querySelector('button[data-testid$="-unblock"]')) {
+        if (
+            card.querySelector('button[data-testid$="-unblock"]')
+            || Array.from(card.querySelectorAll('button[data-slot="xds-button"]')).some((b) => !b.classList.contains('xqb-btn') && PROFILE_BLOCKED_BTN_RE.test((b.textContent || '').trim()))
+        ) {
             if (existing) existing.remove();
             return;
         }
@@ -2948,7 +3555,7 @@
             existing.remove();
         }
 
-        const followBtn = card.querySelector('button[data-testid$="-follow"], button[data-testid$="-unfollow"], button[data-testid$="-pending"]');
+        const followBtn = findFollowButtonInContainer(card);
         if (!followBtn) return;
 
         const { row, beforeSlot } = findFlexRowHostForButton(followBtn, card);
@@ -3006,6 +3613,7 @@
 
     function runFullDomScan() {
         if (!domBooted) return;
+        detectSiteStack();
         detectTheme();
         detectSelfIdentity();
         syncRootClasses();
@@ -3015,16 +3623,16 @@
             return;
         }
 
-        if (config.mountTweets) document.querySelectorAll('article[data-testid="tweet"]').forEach(decorateTweetArticle);
+        if (config.mountTweets) findAllTweetArticles(document).forEach(decorateTweetArticle);
         else document.querySelectorAll('.xqb-slot-tweet').forEach((n) => n.remove());
 
         if (config.mountProfile) decorateProfileHeader();
         else document.querySelectorAll('.xqb-slot-profile').forEach((n) => n.remove());
 
-        if (config.mountUserCells) document.querySelectorAll('[data-testid="UserCell"]').forEach(decorateUserCell);
+        if (config.mountUserCells) findAllUserCells(document).forEach(decorateUserCell);
         else document.querySelectorAll('.xqb-slot-usercell').forEach((n) => n.remove());
 
-        if (config.mountHoverCards) document.querySelectorAll('[data-testid="HoverCard"]').forEach(decorateHoverCard);
+        if (config.mountHoverCards) findAllHoverCards(document).forEach(decorateHoverCard);
         else document.querySelectorAll('.xqb-slot-hovercard').forEach((n) => n.remove());
     }
 
@@ -3047,26 +3655,28 @@
                 pendingNodes.clear();
                 return;
             }
+            detectSiteStack();
             detectSelfIdentity();
             for (const node of pendingNodes) {
                 if (!node || !node.isConnected) continue;
                 if (config.mountTweets) {
-                    if (node.matches?.('article[data-testid="tweet"]')) decorateTweetArticle(node);
-                    else {
-                        const parentTweet = node.closest?.('article[data-testid="tweet"]');
-                        if (parentTweet) decorateTweetArticle(parentTweet);
-                        node.querySelectorAll?.('article[data-testid="tweet"]').forEach(decorateTweetArticle);
+                    const parentArt = node.closest?.('article');
+                    if (parentArt) {
+                        const outer = parentArt.parentElement?.closest('article') || parentArt;
+                        decorateTweetArticle(outer);
                     }
+                    findAllTweetArticles(node).forEach(decorateTweetArticle);
                 }
                 if (config.mountUserCells) {
-                    if (node.matches?.('[data-testid="UserCell"]')) decorateUserCell(node);
-                    else node.querySelectorAll?.('[data-testid="UserCell"]').forEach(decorateUserCell);
+                    findAllUserCells(node).forEach(decorateUserCell);
                 }
                 if (config.mountHoverCards) {
-                    if (node.matches?.('[data-testid="HoverCard"]')) decorateHoverCard(node);
-                    else node.querySelectorAll?.('[data-testid="HoverCard"]').forEach(decorateHoverCard);
+                    findAllHoverCards(node).forEach(decorateHoverCard);
                 }
-                if (config.mountProfile && (node.matches?.('[data-testid="userActions"]') || node.querySelector?.('[data-testid="userActions"]'))) {
+                if (config.mountProfile && (
+                    node.matches?.('[data-testid="userActions"], [class*="--profile-avatar-size:"]') ||
+                    node.querySelector?.('[data-testid="userActions"], [class*="--profile-avatar-size:"]')
+                )) {
                     decorateProfileHeader();
                 }
             }
@@ -3079,7 +3689,7 @@
             if (!config.enabled) return;
             let touched = false;
             for (const m of mutations) {
-                if (m.type === 'attributes' && m.target === document.body) {
+                if (m.type === 'attributes' && (m.target === document.body || m.target === document.documentElement)) {
                     detectTheme();
                     continue;
                 }
@@ -3100,7 +3710,7 @@
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ['style'],
+            attributeFilter: ['style', 'class'],
         });
     }
 
@@ -3307,14 +3917,18 @@
                 return;
             }
 
-            // Shift + B: Hover-block post or user cell author
+            // Shift + B: Hover-block post or user cell author (Dual-Stack rweb + xweb)
             if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && key === 'b') {
                 if (!config.enabled) return;
-                const hoveredTweet = document.querySelector('article[data-testid="tweet"]:hover')
+                const hoveredRaw = document.querySelector('article:hover')
                     || (lastHoveredTweet && lastHoveredTweet.isConnected && lastHoveredTweet.matches(':hover') ? lastHoveredTweet : null)
-                    || document.activeElement?.closest?.('article[data-testid="tweet"]');
+                    || document.activeElement?.closest?.('article');
 
-                if (hoveredTweet) {
+                const hoveredTweet = hoveredRaw
+                    ? (hoveredRaw.closest(XWEB_QUOTE_FRAME_SELECTOR)?.closest('article') || hoveredRaw.parentElement?.closest('article') || hoveredRaw)
+                    : null;
+
+                if (hoveredTweet && findOuterCaret(hoveredTweet)) {
                     stopAllEvent(e);
                     executeQuickAction({
                         user: extractTweetAuthorInfo(hoveredTweet),
@@ -3330,10 +3944,13 @@
                     || (lastHoveredUserCell && lastHoveredUserCell.isConnected && lastHoveredUserCell.matches(':hover') ? lastHoveredUserCell : null);
                 if (hoveredCell) {
                     stopAllEvent(e);
+                    const trigger = hoveredCell.querySelector('[data-testid="userActions"], [data-testid="caret"]')
+                        || Array.from(hoveredCell.querySelectorAll('button[data-slot="xds-menu-trigger"], button')).find((b) => !b.classList.contains('xqb-btn') && hasSvgIconRef(b, XWEB_MORE_ICON_SELECTOR, '#icon-more-dots-hor'))
+                        || null;
                     executeQuickAction({
                         user: extractUserCellInfo(hoveredCell),
                         actionKind: 'block',
-                        triggerBtn: hoveredCell.querySelector('[data-testid="userActions"], [data-testid="caret"]'),
+                        triggerBtn: trigger,
                         actionBtnEl: hoveredCell.querySelector('.xqb-btn-block'),
                         cardNode: hoveredCell,
                     });
@@ -3343,7 +3960,7 @@
     }
 
     /* =========================================================================
-     * 11. Adaptive Three-Theme Stylesheet (Lights Out / Dim / Light)
+     * 11. Adaptive Three-Theme Stylesheet (Dual-Stack Stealth & XDS Alignment)
      * ========================================================================= */
 
     function injectStyles() {
@@ -3405,7 +4022,7 @@
                 --xqb-pill-border: rgb(207, 217, 222);
             }
 
-            /* === Zero-Flicker Stealth Layer (active only during ~100ms automation window) === */
+            /* === Dual-Stack Zero-Flicker Stealth Layer (rweb #layers + xweb Base UI portals) === */
             html.xqb-stealth-active #layers > div:has([data-testid="Dropdown"]),
             html.xqb-stealth-active #layers > div:has([role="menu"]),
             html.xqb-stealth-active #layers > div:has([data-testid="confirmationSheetDialog"]),
@@ -3413,15 +4030,24 @@
             html.xqb-stealth-active #layers [data-testid="Dropdown"],
             html.xqb-stealth-active #layers [role="menu"],
             html.xqb-stealth-active #layers [data-testid="confirmationSheetDialog"],
-            html.xqb-stealth-active #layers [data-testid="mask"] {
+            html.xqb-stealth-active #layers [data-testid="mask"],
+            html.xqb-stealth-active [data-base-ui-portal]:has([data-slot="xds-menu-content"]),
+            html.xqb-stealth-active [data-base-ui-portal]:has([role="menu"]),
+            html.xqb-stealth-active [data-base-ui-portal]:has([data-slot="xds-modal-surface"]),
+            html.xqb-stealth-active [data-base-ui-portal]:has([role="dialog"]),
+            html.xqb-stealth-active [data-base-ui-portal]:has([data-slot="xds-modal-backdrop"]),
+            html.xqb-stealth-active [data-slot="xds-menu-content"],
+            html.xqb-stealth-active [data-slot="xds-modal-surface"],
+            html.xqb-stealth-active [data-slot="xds-modal-backdrop"] {
                 opacity: 0 !important;
                 pointer-events: none !important;
                 transition: none !important;
                 animation: none !important;
             }
 
-            /* Keep native toast in DOM so Undo can still trigger it, while suppressing visual duplication */
-            html.xqb-mute-native-toast #layers [data-testid="toast"] {
+            /* Suppress duplicate native toast on both rweb and xweb (Sonner), keeping DOM alive for Undo */
+            html.xqb-mute-native-toast #layers [data-testid="toast"],
+            html.xqb-mute-native-toast [data-sonner-toast] {
                 opacity: 0 !important;
                 pointer-events: none !important;
                 transition: none !important;
@@ -3438,8 +4064,10 @@
                 vertical-align: middle;
             }
             .xqb-slot-tweet { margin-right: 2px; }
+            html[data-xqb-stack="xweb"] .xqb-slot-tweet .xqb-btn { margin: 0; }
             .xqb-slot-usercell, .xqb-slot-hovercard { margin-right: 6px; }
             .xqb-slot-profile { margin-right: 8px; margin-bottom: 12px; }
+            .xqb-slot-profile-xweb { margin-bottom: 0 !important; }
 
             .xqb-btn {
                 position: relative;
@@ -3518,13 +4146,13 @@
                 animation: xqb-spin 0.72s linear infinite;
             }
 
-            html.xqb-vis-hover article[data-testid="tweet"] .xqb-slot-tweet {
+            html.xqb-vis-hover article .xqb-slot-tweet {
                 opacity: 0;
                 transition: opacity 0.16s ease;
             }
-            html.xqb-vis-hover article[data-testid="tweet"]:hover .xqb-slot-tweet,
-            html.xqb-vis-hover article[data-testid="tweet"]:focus-within .xqb-slot-tweet,
-            html.xqb-vis-hover article[data-testid="tweet"] .xqb-slot-tweet:has(.is-busy) {
+            html.xqb-vis-hover article:hover .xqb-slot-tweet,
+            html.xqb-vis-hover article:focus-within .xqb-slot-tweet,
+            html.xqb-vis-hover article .xqb-slot-tweet:has(.is-busy) {
                 opacity: 1;
             }
 
@@ -4323,11 +4951,14 @@
 
     function renderDiagnosticsUI() {
         if (!uiRefs || !uiRefs.diagBox) return;
+        const stack = detectSiteStack();
         detectSelfIdentity();
         detectTheme();
         clearNode(uiRefs.diagBox);
         const ct0Ok = Boolean(getCookie('ct0'));
+        const stackLabel = stack === 'xweb' ? 'XWEB (New XDS / Base UI)' : (stack === 'rweb' ? 'RWEB (Classic)' : 'AUTO');
         const rows = [
+            [t('diagSiteStack'), stackLabel],
             [t('diagIdentity'), selfHandle ? `@${selfHandle}` : (selfUserId ? `UID:${selfUserId}` : t('diagDetecting'))],
             [t('diagCsrf'), ct0Ok ? t('diagCsrfOk') : t('diagCsrfMissing')],
             [t('diagCache'), t('diagCacheVal', { n: userByHandle.size })],
@@ -4784,6 +5415,8 @@
                 className: 'xqb-btn-sm',
                 onClick: () => {
                     rateLimitUntil = 0;
+                    cachedXwebRouter = null;
+                    lastRouterProbeAt = 0;
                     runFullDomScan();
                     renderDiagnosticsUI();
                     updateDockStatus();
@@ -4940,7 +5573,8 @@
         const onNav = () => {
             lastHref = location.href;
             setTimeout(() => scheduleScan(true), 120);
-            setTimeout(() => scheduleScan(true), 450);
+            setTimeout(() => scheduleScan(true), 480);
+            setTimeout(() => scheduleScan(true), 1200);
         };
         try {
             const hist = win.history || history;
@@ -4998,6 +5632,7 @@
         if (!document.body) return;
         domBooted = true;
 
+        detectSiteStack();
         detectTheme();
         injectStyles();
         createUI();
@@ -5010,6 +5645,7 @@
         runFullDomScan();
         setTimeout(() => runFullDomScan(), 600);
         setTimeout(() => runFullDomScan(), 1800);
+        setTimeout(() => runFullDomScan(), 3500);
 
         setInterval(() => {
             if (rateLimitUntil > 0) {
