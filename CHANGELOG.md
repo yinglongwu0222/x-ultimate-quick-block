@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.1.0 (2026-12-27)
+- **Unified EN/ZH Bilingual UI (OS/Browser System Default)**:
+  - Streamlined UI localization to pure English / Simplified Chinese (`Auto` / `English` / `简体中文`); legacy `uiLang: 'ja'` preferences cleanly fall back to `'auto'` via config sanitization while preserving all 15+ locale X DOM menu/dialog matchers intact.
+  - Replaced webpage-based language detection (`document.documentElement.lang` / `dataset.appLanguage`) with OS/browser system default detection (`navigator.languages` → `navigator.language`) and added a live `languagechange` listener for automatic updates in `Auto` mode.
+- **Bilingual Metadata & Live Menu Command Refresh**:
+  - Added `@name:zh-CN`, `@name:zh`, `@description:zh-CN`, `@description:zh` userscript metadata and `@grant GM_unregisterMenuCommand`.
+  - Upgraded `registerTampermonkeyMenu()` to track command IDs, unregister old entries, and live re-register all menu commands in the active language on language switch, JSON backup import, cross-tab config sync, and browser `languagechange`.
+- **Full Localization Audit & Live Injected Tooltip Refresh**:
+  - Localized remaining diagnostics values (`XWEB`/`RWEB` frontend engine labels and Lights Out / Dim / Light theme labels), history fallback labels, and icon-only button `aria-label` attributes.
+  - Added locale tracking (`data-xqb-lang`) to all injected button slots across timelines, profile headers, user cells, and hover cards so switching language immediately updates tooltips and accessibility labels across the active page.
+
 ## v2.0.0 (2026-12-15)
 - **Full Dual-Stack Support (`xweb` + `rweb`)**: Re-engineered DOM detection, injection, and automation to natively support X's late-2026 **`xweb`** frontend rewrite (TanStack Start + React/Relay + XDS / Base UI / Sonner) alongside classic **`rweb`**, with automatic stack detection displayed in the Shield diagnostics panel.
 - **New `xweb` Surface & Portal Support**:

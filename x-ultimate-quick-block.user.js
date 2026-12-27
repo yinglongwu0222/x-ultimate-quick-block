@@ -1,8 +1,12 @@
 // ==UserScript==
 // @name         X Ultimate Quick Block — Native One-Click Block & Mute Engine
+// @name:zh-CN   X 极速原生一键拉黑 — 屏蔽与隐藏快捷引擎
+// @name:zh      X 极速原生一键拉黑 — 屏蔽与隐藏快捷引擎
 // @namespace    https://github.com/yinglongwu0222/x-ultimate-quick-block
-// @version      2.0.0
-// @description  Production-grade native quick-block & mute shortcut suite for X (Twitter) with full Dual-Stack support for both the new XDS / Base UI / Relay web rewrite (xweb) and classic rweb: pixel-matched ⊘ button beside the post overflow menu across timelines, profiles, Who to Follow, and hover cards; tri-mode native engine (zero-flicker stealth official pipeline with full client signature & store sync / direct native confirmation dialog / official REST API with automatic fallback); Relay store + React Fiber + passive GraphQL author resolution (unwraps reposts & ignores quoted posts); Following Guard anti-misclick shield, whitelist, serialized pacing queue with HTTP 429 circuit breaker, hover-pause glassmorphism undo toast (Alt+Z), hover hotkey (Shift+B), searchable block ledger with one-click unblock, CSV/JSON backup, cross-tab sync, global i18n, and 100% pure DOM zero-innerHTML CSP/TrustedTypes safety.
+// @version      2.1.0
+// @description  Production-grade native quick-block & mute shortcut suite for X (Twitter) with full Dual-Stack support for both the new XDS / Base UI / Relay web rewrite (xweb) and classic rweb: pixel-matched ⊘ button beside the post overflow menu across timelines, profiles, Who to Follow, and hover cards; tri-mode native engine (zero-flicker stealth official pipeline with full client signature & store sync / direct native confirmation dialog / official REST API with automatic fallback); Relay store + React Fiber + passive GraphQL author resolution (unwraps reposts & ignores quoted posts); Following Guard anti-misclick shield, whitelist, serialized pacing queue with HTTP 429 circuit breaker, hover-pause glassmorphism undo toast (Alt+Z), hover hotkey (Shift+B), searchable block ledger with one-click unblock, CSV/JSON backup, cross-tab sync, EN/ZH bilingual UI following system/browser default language, and 100% pure DOM zero-innerHTML CSP/TrustedTypes safety.
+// @description:zh-CN 适用于 X (Twitter) 的生产级原生一键拉黑与隐藏套件，完整支持新版 XDS / Base UI / Relay 架构 (xweb) 与经典架构 (rweb) 双栈运行：在时间线、个人主页、推荐关注与悬停名片旁挂载 1:1 原生 ⊘ 快捷按钮；三模式原生引擎（零闪烁隐形官方通道含完整客户端签名与状态同步 / 直达原生确认弹窗 / 官方 REST API 自动回退）；Relay Store + React Fiber + 被动 GraphQL 作者精准识别（穿透转推、忽略引用）；已关注防误触保护、白名单、串行节流队列与 HTTP 429 熔断冷却、悬停暂停毛玻璃撤销条 (Alt+Z)、悬停快捷键 (Shift+B)、可搜索拉黑历史与一键解除、CSV/JSON 备份、跨标签页同步、跟随系统/浏览器默认语言的中英双语界面，以及 100% 纯 DOM 零 innerHTML 的 CSP/TrustedTypes 安全架构。
+// @description:zh    适用于 X (Twitter) 的生产级原生一键拉黑与隐藏套件，完整支持新版 XDS / Base UI / Relay 架构 (xweb) 与经典架构 (rweb) 双栈运行：在时间线、个人主页、推荐关注与悬停名片旁挂载 1:1 原生 ⊘ 快捷按钮；三模式原生引擎（零闪烁隐形官方通道含完整客户端签名与状态同步 / 直达原生确认弹窗 / 官方 REST API 自动回退）；Relay Store + React Fiber + 被动 GraphQL 作者精准识别（穿透转推、忽略引用）；已关注防误触保护、白名单、串行节流队列与 HTTP 429 熔断冷却、悬停暂停毛玻璃撤销条 (Alt+Z)、悬停快捷键 (Shift+B)、可搜索拉黑历史与一键解除、CSV/JSON 备份、跨标签页同步、跟随系统/浏览器默认语言的中英双语界面，以及 100% 纯 DOM 零 innerHTML 的 CSP/TrustedTypes 安全架构。
 // @author       yinglongwu0222
 // @license      Non-Commercial Open Source (Personal Use Only; see LICENSE)
 // @homepageURL  https://github.com/yinglongwu0222/x-ultimate-quick-block
@@ -20,6 +24,7 @@
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @grant        GM_addValueChangeListener
 // @grant        GM_addStyle
 // @grant        unsafeWindow
@@ -44,7 +49,7 @@
      * 0. Global Constants, Defaults, i18n Engine & Pure DOM/SVG Builders
      * ========================================================================= */
 
-    const VERSION = '2.0.0';
+    const VERSION = '2.1.0';
     const STORAGE_MISSING = '__XQB_MISSING_SENTINEL__';
     const TAB_ID = `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -66,11 +71,11 @@
     const VALID_VISIBILITY = new Set(['always', 'hover']);
     const VALID_ICON_STYLE = new Set(['ban', 'userX']);
     const VALID_ICON_TINT = new Set(['rose', 'neutral']);
-    const VALID_LANGS = new Set(['auto', 'en', 'ja', 'zh']);
+    const VALID_UI_LANGS = new Set(['auto', 'en', 'zh']);
 
     const DEFAULT_CONFIG = Object.freeze({
         enabled: true,                  // Master switch
-        uiLang: 'auto',                 // 'auto' | 'en' | 'ja' | 'zh' (English primary default)
+        uiLang: 'auto',                 // 'auto' | 'en' | 'zh' (follows OS/browser default)
         engineMode: 'stealth',          // 'stealth' (zero-flicker native pipeline) | 'confirm' (stop at native dialog) | 'api' (REST API + fallback)
         mountTweets: true,              // Mount beside overflow menu (...) on timeline, search, and reply posts
         mountProfile: true,             // Mount circular block button beside profile header (...)
@@ -156,7 +161,7 @@
     }
 
     /* -------------------------------------------------------------------------
-     * Internationalization Dictionary (English primary + Japanese + Chinese)
+     * Internationalization Dictionary (EN/ZH Bilingual)
      * ------------------------------------------------------------------------- */
 
     const I18N = Object.freeze({
@@ -332,9 +337,17 @@
             diagCache: 'Passive User Cache',
             diagCacheVal: '{n} users',
             diagTheme: 'Detected X Theme',
+            diagStackXweb: 'XWEB (New XDS / Base UI)',
+            diagStackRweb: 'RWEB (Classic)',
+            diagStackAuto: 'Auto-detecting',
+            diagThemeDark: 'Lights Out (Dark)',
+            diagThemeDim: 'Dim',
+            diagThemeLight: 'Light',
             diagCooldown: 'Rate-Limit Health',
             diagCoolingVal: 'Cooling ({s}s)',
             diagHealthy: 'Healthy',
+            unknownUser: 'Unknown',
+            avatarAlt: 'Avatar',
             toastWlAdded: '✓ Added {n} handle(s) to whitelist',
             toastWlInvalid: 'Enter a valid X handle (e.g. @jack)',
             toastJsonExported: '✓ Exported full config & ledger backup JSON',
@@ -351,198 +364,6 @@
             menuCycleMode: '🔄 Cycle Engine Mode (Stealth / Confirm / API)',
             menuResetDock: '📍 Reset / Show Floating Pill',
             langAuto: 'Auto',
-        },
-        ja: {
-            appName: 'X Ultimate Quick Block',
-            appSub: 'v{ver} · 新旧UI対応ネイティブ高速ブロック',
-            dockIdle: 'X クイックブロック',
-            dockPaused: '停止中',
-            dockCooling: 'クールダウン {s}秒',
-            dockBusy: '処理中 ({n})',
-            dockToday: '本日 {n} 件ブロック',
-            dockTooltip: 'コントロールパネルを開く (Alt+X) · ドラッグ移動可',
-            tabEngine: 'エンジン',
-            tabHistory: '履歴',
-            tabShield: '保護',
-            undo: '元に戻す',
-            undoTip: '直前のブロックを取り消す (Alt+Z)',
-            undoCountTip: '直前のブロックを取り消す ({n}) [Alt+Z]',
-            closeTip: '閉じる (Esc)',
-            justNow: 'たった今',
-            minsAgo: '{n}分前',
-            hoursAgo: '{n}時間前',
-            verbBlock: 'ブロック',
-            verbMute: 'ミュート',
-            verbNotInterested: '興味なし',
-            verbBlockCap: 'ブロック',
-            verbMuteCap: 'ミュート',
-            verbBlocked: 'ブロック',
-            verbMuted: 'ミュート',
-            verbUnblocked: 'ブロックを解除',
-            verbUnmuted: 'ミュートを解除',
-            tipBlockGeneric: 'ワンクリックでネイティブブロック',
-            tipModeConfirm: '公式確認ダイアログを開く:',
-            tipModeInstant: 'ワンクリックでネイティブブロック:',
-            tipFollowTag: ' [フォロー中 · 誤操作防止]',
-            tipRightMute: '\n右クリック: ミュート · Shift+クリック: 保護スキップ',
-            tipHotkeys: '\nショートカット: ホバー+Shift+B · Alt+Z 取消',
-            tipMuteBtn: 'ワンクリックでミュート',
-            tipNotInterestedBtn: 'このポストに興味がない',
-            tipProfileBtn: '@{h} をワンクリックブロック',
-            tipRightMuteInline: ' (右クリック: ミュート)',
-            lblBlockUser: '@{h} をブロック',
-            lblMuteUser: 'ユーザーをミュート',
-            lblNotInterested: 'このポストに興味がない',
-            errUnauth: 'ログイン情報 (ct0) が見つかりません',
-            errRateLimit: 'レート制限 (429) 検出 · 自動クールダウン中',
-            errTimeout: 'タイムアウト',
-            errNetwork: 'ネットワークエラー',
-            errNoTrigger: 'ネイティブメニューが見つかりません',
-            errMenuTimeout: 'メニュー応答タイムアウト',
-            errNoNotInterested: 'このポストでは利用できません',
-            errAlreadyMuted: '@{h} は既にミュート済みです',
-            errNoMuteOption: 'ミュート項目が見つかりません',
-            errAlreadyBlocked: '@{h} は既にブロック済みです',
-            errHandleMismatch: '誤操作防止: 対象不一致 (@{actual} ≠ @{expected})',
-            errNoBlockOption: 'ブロック項目が見つかりません',
-            errConfirmTimeout: '確認ダイアログが表示されませんでした',
-            errDialogSafety: 'ダイアログ安全検証に失敗したため中止しました',
-            errServerReject: 'X サーバーエラー (HTTP {s})',
-            errUnknown: '予期しないエラー',
-            errNoAuthor: '投稿者を特定できませんでした',
-            errSelfBlock: '誤操作防止: 自分のアカウントはブロックできません',
-            errWhitelisted: 'ホワイトリスト保護: @{h}',
-            errCooldown: 'レート制限クールダウン中 (残り {s}秒)',
-            msgAlreadyUndone: '@{h} は既に取り消し済みです',
-            msgUndoing: '{label} の{verb}を取り消し中...',
-            msgUndoNativeOk: '↺ X ネイティブ機能で取り消しました · {label}',
-            msgUndoApiOk: '↺ 公式 API で{verbDone}しました · {label}',
-            msgUndoFail: '自動解除に失敗 ({msg})',
-            msgNoUndo: '取り消せる履歴がありません',
-            msgActionFailed: '{verb}を中止: {msg}',
-            msgNotInterestedOk: '✓ ネイティブ「興味がない」を送信しました',
-            msgActionOk: '✓ {ch}で {label} を{verbDone}しました{extra}',
-            msgCascadeExtra: ' ({n}件を画面から非表示)',
-            msgRateLimitHit: '⚠ HTTP 429 を検出 · 自動クールダウンに入りました',
-            chStealth: 'ネイティブ経路',
-            chApi: '公式API',
-            tagStealth: 'ネイティブ',
-            tagApi: 'API',
-            tagConfirm: '確認',
-            tagBlocked: 'ブロック',
-            tagMuted: 'ミュート',
-            tagUndone: '解除済',
-            btnOpenProfileUnblock: 'プロフィールを開く',
-            btnOpenProfile: 'プロフィール',
-            btnUnblock: '解除',
-            btnUnmute: 'ミュート解除',
-            guardTitle: 'フォロー中アカウント誤操作防止',
-            guardSub: '{name} (@{h}) をフォロー中です',
-            guardDesc: '@{h} を{verb}してもよろしいですか？Shift+クリックでスキップ、またはホワイトリストに追加できます。',
-            guardWhitelist: 'ホワイトリスト追加',
-            guardCancel: 'キャンセル (Esc)',
-            guardConfirm: '{verb}を実行',
-            secEngine: 'ネイティブ実行モード',
-            secAppearance: 'ボタン外観と表示',
-            secSurfaces: '表示対象エリア',
-            secSafety: '安全制御とスロットリング',
-            secLanguage: '表示言語',
-            secWhitelist: '誤操作防止ホワイトリスト',
-            secUiOpts: 'UI と履歴オプション',
-            secBackup: 'バックアップと診断',
-            swMasterTitle: 'クイックブロックを有効化',
-            swMasterSub: '投稿・プロフィール横にネイティブボタンを配置',
-            modeStealthName: 'ステルス実行',
-            modeStealthSub: '無点滅・公式署名 (推奨)',
-            modeConfirmName: '確認画面へ直行',
-            modeConfirmSub: '公式確認ダイアログを表示',
-            modeApiName: 'API 直結',
-            modeApiSub: '高速REST + 自動フォールバック',
-            visAlways: '常に表示（控えめ）',
-            visHover: 'ホバー時のみ表示',
-            iconBan: '⊘ 公式禁止マーク',
-            iconUserX: 'ユーザー×アイコン',
-            tintRose: 'ソフトレッド (Grokと区別)',
-            tintNeutral: 'グレー (ホバー時レッド)',
-            secNone: '単ボタン ⊘',
-            secMute: '2ボタン +ミュート',
-            secNotInt: '2ボタン +興味なし',
-            swTweetsTitle: 'タイムライン / 検索 / 返信',
-            swTweetsSub: '投稿右上の「…」ボタン左横に配置',
-            swProfileTitle: 'プロフィールヘッダー',
-            swProfileSub: 'プロフィールの「…」左横に円形ボタンを配置',
-            swUserCellsTitle: 'おすすめユーザー・リスト',
-            swUserCellsSub: 'サイドバーやフォロワー一覧に配置',
-            swHoverCardsTitle: 'ホバープロフィールカード',
-            swHoverCardsSub: 'ホバーカード内にクイックボタンを配置',
-            paceInstant: '最速 (40ms)',
-            paceBalanced: '標準 (260ms)',
-            paceSafe: '安全 (650ms)',
-            swProtectFollowTitle: 'フォロー中の誤操作防止ガード',
-            swProtectFollowSub: 'フォロー中アカウント操作前に確認 (Shift+クリックでスキップ)',
-            swRightMuteTitle: '右クリックでネイティブミュート',
-            swRightMuteSub: '左クリックはブロック、右クリックでミュート',
-            swCascadeTitle: '同一ユーザーの投稿をまとめて非表示',
-            swCascadeSub: 'ブロック後に画面内の同投稿者ポストを即座に畳む',
-            swSuppressToastTitle: '重複する X 公式トーストを非表示',
-            swSuppressToastSub: '一時停止可能な高機能アンドゥトーストを使用',
-            swHotkeysTitle: 'キーボードショートカット',
-            swHotkeysSub: 'ホバー+Shift+B · Alt+Z 取消 · Alt+X パネル',
-            kbdHover: 'ホバーブロック',
-            kbdUndo: '元に戻す',
-            kbdPanel: 'パネル',
-            kbdAltClick: 'Alt+クリック',
-            kbdConfirm: '確認画面',
-            statToday: '本日',
-            statTotal: '累計',
-            statNative: 'ネイティブ',
-            statUndos: '解除済',
-            phSearchHist: '@ユーザー名・表示名・本文で検索...',
-            tipExportCsv: '履歴を CSV でエクスポート',
-            tipClearHist: 'ローカル履歴を削除（X のブロックは解除されません）',
-            emptyHistNone: '履歴はまだありません。投稿横の ⊘ をクリックして開始してください。',
-            emptyHistSearch: '一致する履歴が見つかりません。',
-            histTruncated: '最新 {n} 件を表示中（全 {total} 件）',
-            phWhitelist: '@username を入力（カンマ・スペース区切り可）',
-            btnAdd: '追加',
-            emptyWhitelist: 'ホワイトリストは空です。',
-            chipRemoveTip: 'クリックして削除',
-            swShowDockTitle: 'フローティングピルを表示',
-            swShowDockSub: '非表示でも Alt+X またはメニューから開けます',
-            swSnippetTitle: '履歴に投稿の冒頭を保存',
-            swSnippetSub: '後から確認できるよう先頭80文字を記録',
-            btnExportJson: 'JSON 書出',
-            btnImportJson: 'JSON 読込',
-            btnResetDock: '位置リセット',
-            btnRescan: '再スキャン診断',
-            diagSiteStack: 'X フロントエンド',
-            diagIdentity: 'ログインアカウント',
-            diagDetecting: '検出中...',
-            diagCsrf: '認証トークン (ct0)',
-            diagCsrfOk: '正常 (OAuth2Session)',
-            diagCsrfMissing: '未ログイン / ct0 なし',
-            diagCache: 'ユーザーキャッシュ',
-            diagCacheVal: '{n} 件',
-            diagTheme: '検出テーマ',
-            diagCooldown: 'レート制限状態',
-            diagCoolingVal: 'クールダウン ({s}秒)',
-            diagHealthy: '正常',
-            toastWlAdded: '✓ {n} 件をホワイトリストに追加しました',
-            toastWlInvalid: '有効な X ユーザー名を入力してください',
-            toastJsonExported: '✓ 設定と履歴の JSON バックアップを出力しました',
-            toastCsvEmpty: 'エクスポートする履歴がありません',
-            toastCsvExported: '✓ {n} 件を CSV に出力しました',
-            toastImportOk: '✓ インポート完了（履歴 {h} / 保護 {w}）',
-            toastImportErr: 'インポート失敗：JSON 形式が不正です',
-            toastHistCleared: 'ローカル履歴をクリアしました',
-            toastDockReset: 'フローティングピルの位置をリセットしました',
-            toastRescanned: '✓ 診断更新とページ再スキャンが完了しました',
-            toastModeSwitched: '実行モードを切替: {mode}',
-            menuOpenPanel: '⚙️ コントロールパネル (Alt+X)',
-            menuUndo: '↺ 直前のブロックを取消 (Alt+Z)',
-            menuCycleMode: '🔄 モード切替 (ステルス / 確認 / API)',
-            menuResetDock: '📍 フローティングピルをリセット',
-            langAuto: '自動',
         },
         zh: {
             appName: 'X 极速原生一键拉黑',
@@ -716,9 +537,17 @@
             diagCache: '活体用户缓存池',
             diagCacheVal: '{n} 位用户',
             diagTheme: '自适应页面主题',
+            diagStackXweb: 'XWEB（新版 XDS / Base UI）',
+            diagStackRweb: 'RWEB（经典版）',
+            diagStackAuto: '自动探测',
+            diagThemeDark: '深黑 (Lights Out)',
+            diagThemeDim: '暗蓝 (Dim)',
+            diagThemeLight: '浅色 (Light)',
             diagCooldown: '防风控冷却状态',
             diagCoolingVal: '冷却中 ({s}s)',
             diagHealthy: '健康畅通',
+            unknownUser: '未知用户',
+            avatarAlt: '头像',
             toastWlAdded: '✓ 已添加 {n} 个账号至防误触白名单',
             toastWlInvalid: '请输入有效的 X 用户名（如 @jack）',
             toastJsonExported: '✓ 已导出完整配置与拉黑历史 JSON',
@@ -734,23 +563,34 @@
             menuUndo: '↺ 撤销最近一次拉黑 (Alt+Z)',
             menuCycleMode: '🔄 切换引擎模式（隐形原生 / 确认框 / API）',
             menuResetDock: '📍 重置/显示悬浮胶囊',
-            langAuto: '自动',
+            langAuto: '跟随系统',
         },
     });
 
-    function resolveUiLocale() {
-        const pref = config?.uiLang || 'auto';
-        if (pref !== 'auto' && I18N[pref]) return pref;
-        const pageLang = (document.documentElement?.dataset?.appLanguage || document.documentElement?.lang || navigator.language || 'en').toLowerCase();
-        if (pageLang.startsWith('ja')) return 'ja';
-        if (pageLang.startsWith('zh')) return 'zh';
+    function detectSystemLocale() {
+        const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+            ? navigator.languages
+            : [navigator.language || navigator.userLanguage || ''];
+        for (const raw of candidates) {
+            const tag = String(raw || '').trim().toLowerCase();
+            if (!tag) continue;
+            return tag.startsWith('zh') ? 'zh' : 'en';
+        }
         return 'en';
+    }
+
+    function resolveUiLocale() {
+        const pref = config?.uiLang;
+        if (pref === 'en' || pref === 'zh') return pref;
+        return detectSystemLocale();
     }
 
     function t(key, vars = null) {
         const loc = resolveUiLocale();
         const dict = I18N[loc] || I18N.en;
-        let out = dict[key] !== undefined ? dict[key] : (I18N.en[key] !== undefined ? I18N.en[key] : key);
+        let out = Object.prototype.hasOwnProperty.call(dict, key)
+            ? dict[key]
+            : (Object.prototype.hasOwnProperty.call(I18N.en, key) ? I18N.en[key] : key);
         if (vars && typeof vars === 'object') {
             for (const [k, v] of Object.entries(vars)) {
                 out = out.replaceAll(`{${k}}`, String(v));
@@ -943,7 +783,7 @@
         const src = raw && typeof raw === 'object' ? raw : {};
         return {
             enabled: src.enabled !== undefined ? Boolean(src.enabled) : DEFAULT_CONFIG.enabled,
-            uiLang: VALID_LANGS.has(src.uiLang) ? src.uiLang : DEFAULT_CONFIG.uiLang,
+            uiLang: VALID_UI_LANGS.has(src.uiLang) ? src.uiLang : DEFAULT_CONFIG.uiLang,
             engineMode: VALID_MODES.has(src.engineMode) ? src.engineMode : DEFAULT_CONFIG.engineMode,
             mountTweets: src.mountTweets !== undefined ? Boolean(src.mountTweets) : DEFAULT_CONFIG.mountTweets,
             mountProfile: src.mountProfile !== undefined ? Boolean(src.mountProfile) : DEFAULT_CONFIG.mountProfile,
@@ -2741,7 +2581,7 @@
             id: `h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
             handle: user.handle || '',
             userId: user.userId || '',
-            name: user.name || user.handle || user.userId || 'Unknown',
+            name: user.name || user.handle || user.userId || '',
             avatar: user.avatar || '',
             action: actionKind === 'mute' ? 'mute' : 'block',
             channel,
@@ -3236,8 +3076,13 @@
             return;
         }
 
+        const curLang = resolveUiLocale();
         if (existingWrap) {
-            if (existingWrap.dataset.xqbSec !== config.secondaryButton || existingWrap.dataset.xqbIcon !== config.iconStyle) {
+            if (
+                existingWrap.dataset.xqbSec !== config.secondaryButton ||
+                existingWrap.dataset.xqbIcon !== config.iconStyle ||
+                existingWrap.dataset.xqbLang !== curLang
+            ) {
                 existingWrap.remove();
             } else {
                 return;
@@ -3249,7 +3094,7 @@
 
         const wrap = el('div', {
             className: 'xqb-slot xqb-slot-tweet',
-            dataset: { xqbInjected: '1', xqbSec: config.secondaryButton, xqbIcon: config.iconStyle },
+            dataset: { xqbInjected: '1', xqbSec: config.secondaryButton, xqbIcon: config.iconStyle, xqbLang: curLang },
         });
 
         if (config.secondaryButton === 'mute') {
@@ -3365,8 +3210,13 @@
             return;
         }
 
+        const curLang = resolveUiLocale();
         if (existing) {
-            if (existing.dataset.xqbHandle === user.handle.toLowerCase() && existing.dataset.xqbIcon === config.iconStyle) return;
+            if (
+                existing.dataset.xqbHandle === user.handle.toLowerCase() &&
+                existing.dataset.xqbIcon === config.iconStyle &&
+                existing.dataset.xqbLang === curLang
+            ) return;
             existing.remove();
         }
 
@@ -3375,7 +3225,7 @@
 
         const wrap = el('div', {
             className: isXwebStack() ? 'xqb-slot xqb-slot-profile xqb-slot-profile-xweb' : 'xqb-slot xqb-slot-profile',
-            dataset: { xqbInjected: '1', xqbHandle: user.handle.toLowerCase(), xqbIcon: config.iconStyle },
+            dataset: { xqbInjected: '1', xqbHandle: user.handle.toLowerCase(), xqbIcon: config.iconStyle, xqbLang: curLang },
         });
 
         const btn = buildQuickActionButton(
@@ -3459,8 +3309,9 @@
             if (existing) existing.remove();
             return;
         }
+        const curLang = resolveUiLocale();
         if (existing) {
-            if (existing.dataset.xqbIcon === config.iconStyle) return;
+            if (existing.dataset.xqbIcon === config.iconStyle && existing.dataset.xqbLang === curLang) return;
             existing.remove();
         }
 
@@ -3472,7 +3323,7 @@
 
         const wrap = el('div', {
             className: 'xqb-slot xqb-slot-usercell',
-            dataset: { xqbInjected: '1', xqbIcon: config.iconStyle },
+            dataset: { xqbInjected: '1', xqbIcon: config.iconStyle, xqbLang: curLang },
         });
 
         const getCellTrigger = () => cell.querySelector('[data-testid="userActions"], [data-testid="caret"]')
@@ -3550,8 +3401,9 @@
             if (existing) existing.remove();
             return;
         }
+        const curLang = resolveUiLocale();
         if (existing) {
-            if (existing.dataset.xqbIcon === config.iconStyle) return;
+            if (existing.dataset.xqbIcon === config.iconStyle && existing.dataset.xqbLang === curLang) return;
             existing.remove();
         }
 
@@ -3563,7 +3415,7 @@
 
         const wrap = el('div', {
             className: 'xqb-slot xqb-slot-hovercard',
-            dataset: { xqbInjected: '1', xqbIcon: config.iconStyle },
+            dataset: { xqbInjected: '1', xqbIcon: config.iconStyle, xqbLang: curLang },
         });
         const btn = buildQuickActionButton(
             'block',
@@ -3839,7 +3691,7 @@
                 id: 'xqb-guard-overlay',
                 onClick: (e) => { if (e.target === overlay) closeWith(false); },
             }, [
-                el('div', { className: 'xqb-guard-card', role: 'dialog', 'aria-modal': 'true' }, [
+                el('div', { className: 'xqb-guard-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('guardTitle') }, [
                     el('div', { className: 'xqb-guard-head' }, [
                         el('span', { className: 'xqb-guard-icon' }, [svgIcon('shield', 20, 2)]),
                         el('div', { className: 'xqb-guard-title-wrap' }, [
@@ -4777,8 +4629,7 @@
                 if (Array.isArray(parsed.whitelist)) { whitelist = sanitizeWhitelist(parsed.whitelist); persistWhitelist(); }
                 if (Array.isArray(parsed.history)) { historyList = sanitizeHistory(parsed.history); persistHistory(); }
                 if (parsed.stats) { stats = sanitizeStats(parsed.stats); persistStats(); }
-                rebuildUI(true);
-                runFullDomScan();
+                handleLocaleRefresh(true);
                 showToast(t('toastImportOk', { h: historyList.length, w: whitelist.length }), { tone: 'success', duration: 2600 });
             } catch (_) {
                 showToast(t('toastImportErr'), { tone: 'error', duration: 2600 });
@@ -4828,7 +4679,9 @@
         if (undoBtn) {
             const avail = undoStack.filter((r) => !r.undone && r.entry?.status !== 'undone').length;
             undoBtn.disabled = avail === 0 && !historyList.some((h) => h.status === 'active');
-            undoBtn.title = avail > 0 ? t('undoCountTip', { n: avail }) : t('undoTip');
+            const tip = avail > 0 ? t('undoCountTip', { n: avail }) : t('undoTip');
+            undoBtn.title = tip;
+            undoBtn.setAttribute('aria-label', tip);
         }
         if (histCountBadge) {
             histCountBadge.textContent = String(historyList.filter((h) => h.status === 'active').length);
@@ -4871,7 +4724,7 @@
 
             const avatarNode = el('div', { className: 'xqb-hist-avatar' });
             if (item.avatar) {
-                avatarNode.appendChild(el('img', { src: item.avatar, alt: item.handle || 'avatar', loading: 'lazy' }));
+                avatarNode.appendChild(el('img', { src: item.avatar, alt: item.handle || t('avatarAlt'), loading: 'lazy' }));
             } else {
                 avatarNode.textContent = (item.handle || item.name || '?').slice(0, 1).toUpperCase();
             }
@@ -4901,7 +4754,7 @@
                 avatarNode,
                 el('div', { className: 'xqb-hist-main' }, [
                     el('div', { className: 'xqb-hist-top' }, [
-                        el('span', { className: 'xqb-hist-name', textContent: item.name || item.handle }),
+                        el('span', { className: 'xqb-hist-name', textContent: item.name || item.handle || item.userId || t('unknownUser') }),
                         item.handle ? el('a', {
                             className: 'xqb-hist-handle',
                             href: `https://x.com/${encodeURIComponent(item.handle)}`,
@@ -4956,13 +4809,18 @@
         detectTheme();
         clearNode(uiRefs.diagBox);
         const ct0Ok = Boolean(getCookie('ct0'));
-        const stackLabel = stack === 'xweb' ? 'XWEB (New XDS / Base UI)' : (stack === 'rweb' ? 'RWEB (Classic)' : 'AUTO');
+        const stackLabel = stack === 'xweb'
+            ? t('diagStackXweb')
+            : (stack === 'rweb' ? t('diagStackRweb') : t('diagStackAuto'));
+        const themeLabel = currentTheme === 'light'
+            ? t('diagThemeLight')
+            : (currentTheme === 'dim' ? t('diagThemeDim') : t('diagThemeDark'));
         const rows = [
             [t('diagSiteStack'), stackLabel],
             [t('diagIdentity'), selfHandle ? `@${selfHandle}` : (selfUserId ? `UID:${selfUserId}` : t('diagDetecting'))],
             [t('diagCsrf'), ct0Ok ? t('diagCsrfOk') : t('diagCsrfMissing')],
             [t('diagCache'), t('diagCacheVal', { n: userByHandle.size })],
-            [t('diagTheme'), currentTheme.toUpperCase()],
+            [t('diagTheme'), themeLabel],
             [t('diagCooldown'), rateLimitUntil > Date.now() ? t('diagCoolingVal', { s: Math.ceil((rateLimitUntil - Date.now()) / 1000) }) : t('diagHealthy')],
         ];
         for (const [k, v] of rows) {
@@ -5140,6 +4998,7 @@
             type: 'button',
             className: 'xqb-icon-btn',
             title: t('undoTip'),
+            'aria-label': t('undoTip'),
             onClick: () => undoLatestAction(),
         }, [svgIcon('rotateCcw', 15, 2)]);
 
@@ -5147,6 +5006,7 @@
             type: 'button',
             className: 'xqb-icon-btn',
             title: t('closeTip'),
+            'aria-label': t('closeTip'),
             onClick: () => closePanel(),
         }, [svgIcon('x', 16, 2)]);
 
@@ -5327,6 +5187,7 @@
                 type: 'button',
                 className: 'xqb-btn-sm is-danger',
                 title: t('tipClearHist'),
+                'aria-label': t('tipClearHist'),
                 onClick: () => {
                     if (historyList.length === 0) return;
                     historyList = [];
@@ -5374,7 +5235,6 @@
         const langBtns = [
             { val: 'auto', txt: t('langAuto') },
             { val: 'en', txt: 'English' },
-            { val: 'ja', txt: '日本語' },
             { val: 'zh', txt: '简体中文' },
         ].map((o) => el('button', {
             type: 'button',
@@ -5384,8 +5244,7 @@
             onClick: () => {
                 config = sanitizeConfig({ ...config, uiLang: o.val });
                 persistConfig();
-                rebuildUI(true);
-                runFullDomScan();
+                handleLocaleRefresh(true);
             },
         }));
         bodySystem.appendChild(el('div', { className: 'xqb-seg' }, langBtns));
@@ -5534,14 +5393,16 @@
                 const next = unwrap(nv);
                 if (!next) return;
                 const prevLang = config.uiLang;
+                const prevResolved = resolveUiLocale();
                 config = sanitizeConfig(next);
-                if (prevLang !== config.uiLang) rebuildUI(false);
-                else {
+                if (prevLang !== config.uiLang || prevResolved !== resolveUiLocale()) {
+                    handleLocaleRefresh(false);
+                } else {
                     syncRootClasses();
                     syncPanelControls();
                     updateDockStatus();
+                    runFullDomScan();
                 }
-                runFullDomScan();
             });
             GM_addValueChangeListener(KEYS.HISTORY, (_k, _o, nv) => {
                 const next = unwrap(nv);
@@ -5605,26 +5466,73 @@
         } catch (_) {}
     }
 
+    let registeredMenuIds = [];
+    let menuRegisteredOnce = false;
+    let lastResolvedLocale = resolveUiLocale();
+    let languageWatcherBound = false;
+
+    function unregisterTampermonkeyMenu() {
+        if (typeof GM_unregisterMenuCommand !== 'function') {
+            registeredMenuIds = [];
+            return;
+        }
+        for (const id of registeredMenuIds) {
+            try {
+                if (id !== undefined && id !== null) GM_unregisterMenuCommand(id);
+            } catch (_) {}
+        }
+        registeredMenuIds = [];
+    }
+
     function registerTampermonkeyMenu() {
         if (typeof GM_registerMenuCommand !== 'function') return;
-        try {
-            GM_registerMenuCommand(t('menuOpenPanel'), () => openPanel());
-            GM_registerMenuCommand(t('menuUndo'), () => undoLatestAction());
-            GM_registerMenuCommand(t('menuCycleMode'), () => {
-                const order = ['stealth', 'confirm', 'api'];
-                const next = order[(order.indexOf(config.engineMode) + 1) % order.length];
-                config.engineMode = next;
-                persistConfig();
-                syncPanelControls();
-                const labels = {
-                    stealth: t('modeStealthName'),
-                    confirm: t('modeConfirmName'),
-                    api: t('modeApiName'),
-                };
-                showToast(t('toastModeSwitched', { mode: labels[next] }), { tone: 'success', duration: 2200 });
-            });
-            GM_registerMenuCommand(t('menuResetDock'), () => resetDockPosition());
-        } catch (_) {}
+        if (menuRegisteredOnce && typeof GM_unregisterMenuCommand !== 'function') return;
+        unregisterTampermonkeyMenu();
+        menuRegisteredOnce = true;
+
+        const add = (label, handler) => {
+            try {
+                const id = GM_registerMenuCommand(label, handler);
+                if (id !== undefined && id !== null) registeredMenuIds.push(id);
+            } catch (_) {}
+        };
+
+        add(t('menuOpenPanel'), () => openPanel());
+        add(t('menuUndo'), () => undoLatestAction());
+        add(t('menuCycleMode'), () => {
+            const order = ['stealth', 'confirm', 'api'];
+            const next = order[(order.indexOf(config.engineMode) + 1) % order.length];
+            config.engineMode = next;
+            persistConfig();
+            syncPanelControls();
+            const labels = {
+                stealth: t('modeStealthName'),
+                confirm: t('modeConfirmName'),
+                api: t('modeApiName'),
+            };
+            showToast(t('toastModeSwitched', { mode: labels[next] }), { tone: 'success', duration: 2200 });
+        });
+        add(t('menuResetDock'), () => resetDockPosition());
+    }
+
+    function handleLocaleRefresh(keepOpen = false) {
+        lastResolvedLocale = resolveUiLocale();
+        registerTampermonkeyMenu();
+        if (domBooted) {
+            rebuildUI(keepOpen);
+            runFullDomScan();
+        }
+    }
+
+    function installLanguageWatcher() {
+        if (languageWatcherBound) return;
+        languageWatcherBound = true;
+        window.addEventListener('languagechange', () => {
+            if (config.uiLang !== 'auto') return;
+            const nextLocale = resolveUiLocale();
+            if (nextLocale === lastResolvedLocale) return;
+            handleLocaleRefresh(false);
+        });
     }
 
     function bootDomLayer() {
@@ -5640,6 +5548,7 @@
         installKeyboardShortcuts();
         installSpaRouteWatcher();
         installCrossTabSync();
+        installLanguageWatcher();
         registerTampermonkeyMenu();
 
         runFullDomScan();
