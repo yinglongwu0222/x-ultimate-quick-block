@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.1 (2026-12-28)
+- **Platform-First Auto Locale on X (EN/ZH Bilingual)**:
+  - Restored platform-first detection for `Auto` mode (`document.documentElement.dataset.appLanguage` → `document.documentElement.lang` → OS/browser `navigator.languages` / `navigator.language` fallback) so the script's EN/ZH interface naturally aligns with X's own display language while preserving manual `English` / `简体中文` overrides and all 15+ locale DOM block matchers.
+  - Added a live `<html lang>` / `data-app-language` `MutationObserver` alongside `languagechange` so switching X's display language or late hydration immediately refreshes the panel, floating pill, Tampermonkey menu commands, and injected button tooltips.
+
 ## v2.1.0 (2026-12-27)
 - **Unified EN/ZH Bilingual UI (OS/Browser System Default)**:
   - Streamlined UI localization to pure English / Simplified Chinese (`Auto` / `English` / `简体中文`); legacy `uiLang: 'ja'` preferences cleanly fall back to `'auto'` via config sanitization while preserving all 15+ locale X DOM menu/dialog matchers intact.

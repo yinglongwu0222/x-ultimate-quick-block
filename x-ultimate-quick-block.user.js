@@ -3,10 +3,10 @@
 // @name:zh-CN   X 极速原生一键拉黑 — 屏蔽与隐藏快捷引擎
 // @name:zh      X 极速原生一键拉黑 — 屏蔽与隐藏快捷引擎
 // @namespace    https://github.com/yinglongwu0222/x-ultimate-quick-block
-// @version      2.1.0
-// @description  Production-grade native quick-block & mute shortcut suite for X (Twitter) with full Dual-Stack support for both the new XDS / Base UI / Relay web rewrite (xweb) and classic rweb: pixel-matched ⊘ button beside the post overflow menu across timelines, profiles, Who to Follow, and hover cards; tri-mode native engine (zero-flicker stealth official pipeline with full client signature & store sync / direct native confirmation dialog / official REST API with automatic fallback); Relay store + React Fiber + passive GraphQL author resolution (unwraps reposts & ignores quoted posts); Following Guard anti-misclick shield, whitelist, serialized pacing queue with HTTP 429 circuit breaker, hover-pause glassmorphism undo toast (Alt+Z), hover hotkey (Shift+B), searchable block ledger with one-click unblock, CSV/JSON backup, cross-tab sync, EN/ZH bilingual UI following system/browser default language, and 100% pure DOM zero-innerHTML CSP/TrustedTypes safety.
-// @description:zh-CN 适用于 X (Twitter) 的生产级原生一键拉黑与隐藏套件，完整支持新版 XDS / Base UI / Relay 架构 (xweb) 与经典架构 (rweb) 双栈运行：在时间线、个人主页、推荐关注与悬停名片旁挂载 1:1 原生 ⊘ 快捷按钮；三模式原生引擎（零闪烁隐形官方通道含完整客户端签名与状态同步 / 直达原生确认弹窗 / 官方 REST API 自动回退）；Relay Store + React Fiber + 被动 GraphQL 作者精准识别（穿透转推、忽略引用）；已关注防误触保护、白名单、串行节流队列与 HTTP 429 熔断冷却、悬停暂停毛玻璃撤销条 (Alt+Z)、悬停快捷键 (Shift+B)、可搜索拉黑历史与一键解除、CSV/JSON 备份、跨标签页同步、跟随系统/浏览器默认语言的中英双语界面，以及 100% 纯 DOM 零 innerHTML 的 CSP/TrustedTypes 安全架构。
-// @description:zh    适用于 X (Twitter) 的生产级原生一键拉黑与隐藏套件，完整支持新版 XDS / Base UI / Relay 架构 (xweb) 与经典架构 (rweb) 双栈运行：在时间线、个人主页、推荐关注与悬停名片旁挂载 1:1 原生 ⊘ 快捷按钮；三模式原生引擎（零闪烁隐形官方通道含完整客户端签名与状态同步 / 直达原生确认弹窗 / 官方 REST API 自动回退）；Relay Store + React Fiber + 被动 GraphQL 作者精准识别（穿透转推、忽略引用）；已关注防误触保护、白名单、串行节流队列与 HTTP 429 熔断冷却、悬停暂停毛玻璃撤销条 (Alt+Z)、悬停快捷键 (Shift+B)、可搜索拉黑历史与一键解除、CSV/JSON 备份、跨标签页同步、跟随系统/浏览器默认语言的中英双语界面，以及 100% 纯 DOM 零 innerHTML 的 CSP/TrustedTypes 安全架构。
+// @version      2.1.1
+// @description  Production-grade native quick-block & mute shortcut suite for X (Twitter) with full Dual-Stack support for both the new XDS / Base UI / Relay web rewrite (xweb) and classic rweb: pixel-matched ⊘ button beside the post overflow menu across timelines, profiles, Who to Follow, and hover cards; tri-mode native engine (zero-flicker stealth official pipeline with full client signature & store sync / direct native confirmation dialog / official REST API with automatic fallback); Relay store + React Fiber + passive GraphQL author resolution (unwraps reposts & ignores quoted posts); Following Guard anti-misclick shield, whitelist, serialized pacing queue with HTTP 429 circuit breaker, hover-pause glassmorphism undo toast (Alt+Z), hover hotkey (Shift+B), searchable block ledger with one-click unblock, CSV/JSON backup, cross-tab sync, EN/ZH bilingual UI following X's display language (with system fallback), and 100% pure DOM zero-innerHTML CSP/TrustedTypes safety.
+// @description:zh-CN 适用于 X (Twitter) 的生产级原生一键拉黑与隐藏套件，完整支持新版 XDS / Base UI / Relay 架构 (xweb) 与经典架构 (rweb) 双栈运行：在时间线、个人主页、推荐关注与悬停名片旁挂载 1:1 原生 ⊘ 快捷按钮；三模式原生引擎（零闪烁隐形官方通道含完整客户端签名与状态同步 / 直达原生确认弹窗 / 官方 REST API 自动回退）；Relay Store + React Fiber + 被动 GraphQL 作者精准识别（穿透转推、忽略引用）；已关注防误触保护、白名单、串行节流队列与 HTTP 429 熔断冷却、悬停暂停毛玻璃撤销条 (Alt+Z)、悬停快捷键 (Shift+B)、可搜索拉黑历史与一键解除、CSV/JSON 备份、跨标签页同步、优先跟随 X 平台展示语言（回退系统默认）的中英双语界面，以及 100% 纯 DOM 零 innerHTML 的 CSP/TrustedTypes 安全架构。
+// @description:zh    适用于 X (Twitter) 的生产级原生一键拉黑与隐藏套件，完整支持新版 XDS / Base UI / Relay 架构 (xweb) 与经典架构 (rweb) 双栈运行：在时间线、个人主页、推荐关注与悬停名片旁挂载 1:1 原生 ⊘ 快捷按钮；三模式原生引擎（零闪烁隐形官方通道含完整客户端签名与状态同步 / 直达原生确认弹窗 / 官方 REST API 自动回退）；Relay Store + React Fiber + 被动 GraphQL 作者精准识别（穿透转推、忽略引用）；已关注防误触保护、白名单、串行节流队列与 HTTP 429 熔断冷却、悬停暂停毛玻璃撤销条 (Alt+Z)、悬停快捷键 (Shift+B)、可搜索拉黑历史与一键解除、CSV/JSON 备份、跨标签页同步、优先跟随 X 平台展示语言（回退系统默认）的中英双语界面，以及 100% 纯 DOM 零 innerHTML 的 CSP/TrustedTypes 安全架构。
 // @author       yinglongwu0222
 // @license      Non-Commercial Open Source (Personal Use Only; see LICENSE)
 // @homepageURL  https://github.com/yinglongwu0222/x-ultimate-quick-block
@@ -49,7 +49,7 @@
      * 0. Global Constants, Defaults, i18n Engine & Pure DOM/SVG Builders
      * ========================================================================= */
 
-    const VERSION = '2.1.0';
+    const VERSION = '2.1.1';
     const STORAGE_MISSING = '__XQB_MISSING_SENTINEL__';
     const TAB_ID = `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -75,7 +75,7 @@
 
     const DEFAULT_CONFIG = Object.freeze({
         enabled: true,                  // Master switch
-        uiLang: 'auto',                 // 'auto' | 'en' | 'zh' (follows OS/browser default)
+        uiLang: 'auto',                 // 'auto' | 'en' | 'zh' (follows X display language first, fallback OS/browser)
         engineMode: 'stealth',          // 'stealth' (zero-flicker native pipeline) | 'confirm' (stop at native dialog) | 'api' (REST API + fallback)
         mountTweets: true,              // Mount beside overflow menu (...) on timeline, search, and reply posts
         mountProfile: true,             // Mount circular block button beside profile header (...)
@@ -363,7 +363,7 @@
             menuUndo: '↺ Undo Last Block (Alt+Z)',
             menuCycleMode: '🔄 Cycle Engine Mode (Stealth / Confirm / API)',
             menuResetDock: '📍 Reset / Show Floating Pill',
-            langAuto: 'Auto',
+            langAuto: 'Auto (X)',
         },
         zh: {
             appName: 'X 极速原生一键拉黑',
@@ -563,9 +563,19 @@
             menuUndo: '↺ 撤销最近一次拉黑 (Alt+Z)',
             menuCycleMode: '🔄 切换引擎模式（隐形原生 / 确认框 / API）',
             menuResetDock: '📍 重置/显示悬浮胶囊',
-            langAuto: '跟随系统',
+            langAuto: '跟随 X 页面',
         },
     });
+
+    function detectPlatformLocale() {
+        try {
+            const root = document.documentElement;
+            const raw = root?.dataset?.appLanguage || root?.getAttribute?.('lang') || root?.lang || '';
+            const tag = String(raw || '').trim().toLowerCase();
+            if (tag) return tag.startsWith('zh') ? 'zh' : 'en';
+        } catch (_) {}
+        return '';
+    }
 
     function detectSystemLocale() {
         const candidates = Array.isArray(navigator.languages) && navigator.languages.length
@@ -582,7 +592,7 @@
     function resolveUiLocale() {
         const pref = config?.uiLang;
         if (pref === 'en' || pref === 'zh') return pref;
-        return detectSystemLocale();
+        return detectPlatformLocale() || detectSystemLocale();
     }
 
     function t(key, vars = null) {
@@ -5527,18 +5537,29 @@
     function installLanguageWatcher() {
         if (languageWatcherBound) return;
         languageWatcherBound = true;
-        window.addEventListener('languagechange', () => {
+        const syncAutoLocale = () => {
             if (config.uiLang !== 'auto') return;
             const nextLocale = resolveUiLocale();
             if (nextLocale === lastResolvedLocale) return;
             handleLocaleRefresh(false);
-        });
+        };
+        window.addEventListener('languagechange', syncAutoLocale);
+        if (typeof MutationObserver === 'function' && document.documentElement) {
+            try {
+                const langObserver = new MutationObserver(syncAutoLocale);
+                langObserver.observe(document.documentElement, {
+                    attributes: true,
+                    attributeFilter: ['lang', 'data-app-language'],
+                });
+            } catch (_) {}
+        }
     }
 
     function bootDomLayer() {
         if (domBooted) return;
         if (!document.body) return;
         domBooted = true;
+        lastResolvedLocale = resolveUiLocale();
 
         detectSiteStack();
         detectTheme();
