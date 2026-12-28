@@ -12,7 +12,7 @@
 
 <br />
 
-[![Install Userscript](https://img.shields.io/badge/⚡_One--Click_Install-v2.0.0-f4212e?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js)
+[![Install Userscript](https://img.shields.io/badge/⚡_One--Click_Install-v2.1.1-f4212e?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js)
 &nbsp;
 [![Dual-Stack X UI](https://img.shields.io/badge/X_UI-xweb_(XDS)_%2B_Classic_rweb-00ba7c?style=for-the-badge)](#-core-capabilities)
 &nbsp;
@@ -114,7 +114,7 @@ Install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https:/
 ### Option 1: One-Click Install *(Recommended — Automatic Updates)*
 Click the link below and hit **Install** in your userscript manager:
 
-👉 **[⚡ Install x-ultimate-quick-block.user.js (v2.0.0)](https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js)**
+👉 **[⚡ Install x-ultimate-quick-block.user.js (v2.1.1)](https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js)**
 
 ### Option 2: Manual Install
 1. Open [`x-ultimate-quick-block.user.js`](./x-ultimate-quick-block.user.js) and copy the full source.
@@ -168,13 +168,5 @@ This project is released under a **[Non-Commercial Open Source License](./LICENS
 This userscript is an independent client-side convenience tool provided for personal productivity and educational study. It runs exclusively inside your local browser and never collects or transmits credentials or personal data. You are responsible for complying with X's Terms of Service and using reasonable operation rates.
 
 ---
-
-<div align="center">
-
-If this saves you hundreds of tedious three-click blocks on X 🎯
-
-**Consider dropping a ⭐ Star to support the project!**
-
-</div>
 
 Maintained by [@yinglongwu0222](https://github.com/yinglongwu0222)
