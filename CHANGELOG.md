@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.0 (2026-12-29)
+- **On-Demand GitHub Update Check**:
+  - Added a bilingual userscript menu command (`🔄 Check for Updates` / `🔄 检查更新`) that checks `raw.githubusercontent.com` strictly on user request (zero background polling) and renders a native glassmorphism toast with a one-click **Update Now** link when a newer version is available.
+
 ## v2.1.1 (2026-12-28)
 - **Platform-First Auto Locale on X (EN/ZH Bilingual)**:
   - Restored platform-first detection for `Auto` mode (`document.documentElement.dataset.appLanguage` → `document.documentElement.lang` → OS/browser `navigator.languages` / `navigator.language` fallback) so the script's EN/ZH interface naturally aligns with X's own display language while preserving manual `English` / `简体中文` overrides and all 15+ locale DOM block matchers.

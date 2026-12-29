@@ -12,7 +12,7 @@
 
 <br />
 
-[![Install Userscript](https://img.shields.io/badge/⚡_One--Click_Install-v2.1.1-f4212e?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js)
+[![Install Userscript](https://img.shields.io/badge/⚡_One--Click_Install-v2.2.0-f4212e?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js)
 &nbsp;
 [![Dual-Stack X UI](https://img.shields.io/badge/X_UI-xweb_(XDS)_%2B_Classic_rweb-00ba7c?style=for-the-badge)](#-core-capabilities)
 &nbsp;
@@ -114,7 +114,7 @@ Install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https:/
 ### Option 1: One-Click Install *(Recommended — Automatic Updates)*
 Click the link below and hit **Install** in your userscript manager:
 
-👉 **[⚡ Install x-ultimate-quick-block.user.js (v2.1.1)](https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js)**
+👉 **[⚡ Install x-ultimate-quick-block.user.js (v2.2.0)](https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js)**
 
 ### Option 2: Manual Install
 1. Open [`x-ultimate-quick-block.user.js`](./x-ultimate-quick-block.user.js) and copy the full source.

@@ -3,7 +3,7 @@
 // @name:zh-CN   X 极速原生一键拉黑 — 屏蔽与隐藏快捷引擎
 // @name:zh      X 极速原生一键拉黑 — 屏蔽与隐藏快捷引擎
 // @namespace    https://github.com/yinglongwu0222/x-ultimate-quick-block
-// @version      2.1.1
+// @version      2.2.0
 // @description  Production-grade native quick-block & mute shortcut suite for X (Twitter) with full Dual-Stack support for both the new XDS / Base UI / Relay web rewrite (xweb) and classic rweb: pixel-matched ⊘ button beside the post overflow menu across timelines, profiles, Who to Follow, and hover cards; tri-mode native engine (zero-flicker stealth official pipeline with full client signature & store sync / direct native confirmation dialog / official REST API with automatic fallback); Relay store + React Fiber + passive GraphQL author resolution (unwraps reposts & ignores quoted posts); Following Guard anti-misclick shield, whitelist, serialized pacing queue with HTTP 429 circuit breaker, hover-pause glassmorphism undo toast (Alt+Z), hover hotkey (Shift+B), searchable block ledger with one-click unblock, CSV/JSON backup, cross-tab sync, EN/ZH bilingual UI following X's display language (with system fallback), and 100% pure DOM zero-innerHTML CSP/TrustedTypes safety.
 // @description:zh-CN 适用于 X (Twitter) 的生产级原生一键拉黑与隐藏套件，完整支持新版 XDS / Base UI / Relay 架构 (xweb) 与经典架构 (rweb) 双栈运行：在时间线、个人主页、推荐关注与悬停名片旁挂载 1:1 原生 ⊘ 快捷按钮；三模式原生引擎（零闪烁隐形官方通道含完整客户端签名与状态同步 / 直达原生确认弹窗 / 官方 REST API 自动回退）；Relay Store + React Fiber + 被动 GraphQL 作者精准识别（穿透转推、忽略引用）；已关注防误触保护、白名单、串行节流队列与 HTTP 429 熔断冷却、悬停暂停毛玻璃撤销条 (Alt+Z)、悬停快捷键 (Shift+B)、可搜索拉黑历史与一键解除、CSV/JSON 备份、跨标签页同步、优先跟随 X 平台展示语言（回退系统默认）的中英双语界面，以及 100% 纯 DOM 零 innerHTML 的 CSP/TrustedTypes 安全架构。
 // @description:zh    适用于 X (Twitter) 的生产级原生一键拉黑与隐藏套件，完整支持新版 XDS / Base UI / Relay 架构 (xweb) 与经典架构 (rweb) 双栈运行：在时间线、个人主页、推荐关注与悬停名片旁挂载 1:1 原生 ⊘ 快捷按钮；三模式原生引擎（零闪烁隐形官方通道含完整客户端签名与状态同步 / 直达原生确认弹窗 / 官方 REST API 自动回退）；Relay Store + React Fiber + 被动 GraphQL 作者精准识别（穿透转推、忽略引用）；已关注防误触保护、白名单、串行节流队列与 HTTP 429 熔断冷却、悬停暂停毛玻璃撤销条 (Alt+Z)、悬停快捷键 (Shift+B)、可搜索拉黑历史与一键解除、CSV/JSON 备份、跨标签页同步、优先跟随 X 平台展示语言（回退系统默认）的中英双语界面，以及 100% 纯 DOM 零 innerHTML 的 CSP/TrustedTypes 安全架构。
@@ -27,7 +27,9 @@
 // @grant        GM_unregisterMenuCommand
 // @grant        GM_addValueChangeListener
 // @grant        GM_addStyle
+// @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow
+// @connect      raw.githubusercontent.com
 // ==/UserScript==
 
 (function () {
@@ -49,7 +51,9 @@
      * 0. Global Constants, Defaults, i18n Engine & Pure DOM/SVG Builders
      * ========================================================================= */
 
-    const VERSION = '2.1.1';
+    const VERSION = '2.2.0';
+    const UPDATE_SCRIPT_URL = 'https://raw.githubusercontent.com/yinglongwu0222/x-ultimate-quick-block/main/x-ultimate-quick-block.user.js';
+    const UPDATE_HOMEPAGE_URL = 'https://github.com/yinglongwu0222/x-ultimate-quick-block';
     const STORAGE_MISSING = '__XQB_MISSING_SENTINEL__';
     const TAB_ID = `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -363,6 +367,14 @@
             menuUndo: '↺ Undo Last Block (Alt+Z)',
             menuCycleMode: '🔄 Cycle Engine Mode (Stealth / Confirm / API)',
             menuResetDock: '📍 Reset / Show Floating Pill',
+            menuCheckUpdates: '🔄 Check for Updates',
+            updateChecking: 'Checking GitHub for updates...',
+            updateUpToDate: 'Already up to date (v{ver})',
+            updateAvailable: 'New version v{latest} available (current v{current})',
+            updateActionNow: 'Update Now',
+            updateActionGitHub: 'GitHub',
+            updateFailed: 'Update check failed (network error or timeout)',
+            updateUnsupported: 'Userscript manager does not support online update checks',
             langAuto: 'Auto (X)',
         },
         zh: {
@@ -563,6 +575,14 @@
             menuUndo: '↺ 撤销最近一次拉黑 (Alt+Z)',
             menuCycleMode: '🔄 切换引擎模式（隐形原生 / 确认框 / API）',
             menuResetDock: '📍 重置/显示悬浮胶囊',
+            menuCheckUpdates: '🔄 检查更新',
+            updateChecking: '正在检查 GitHub 最新版本…',
+            updateUpToDate: '当前已是最新版本（v{ver}）',
+            updateAvailable: '发现新版本 v{latest}（当前 v{current}）',
+            updateActionNow: '立即更新',
+            updateActionGitHub: '打开 GitHub',
+            updateFailed: '检查更新失败（网络异常或超时）',
+            updateUnsupported: '当前脚本管理器不支持在线检查更新',
             langAuto: '跟随 X 页面',
         },
     });
@@ -5523,6 +5543,99 @@
             showToast(t('toastModeSwitched', { mode: labels[next] }), { tone: 'success', duration: 2200 });
         });
         add(t('menuResetDock'), () => resetDockPosition());
+        add(t('menuCheckUpdates'), () => checkForScriptUpdates());
+    }
+
+    let updateCheckInFlight = false;
+
+    function compareSemverStrings(a, b) {
+        const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+        const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+        const len = Math.max(pa.length, pb.length, 3);
+        for (let i = 0; i < len; i++) {
+            const va = pa[i] || 0;
+            const vb = pb[i] || 0;
+            if (va !== vb) return va > vb ? 1 : -1;
+        }
+        return 0;
+    }
+
+    function parseRemoteUserscriptVersion(sourceText) {
+        if (typeof sourceText !== 'string' || !sourceText) return null;
+        const match = sourceText.slice(0, 4096).match(/^\s*\/\/\s*@version\s+v?(\d+(?:\.\d+){1,3})\b/mi);
+        return match ? match[1] : null;
+    }
+
+    function checkForScriptUpdates() {
+        if (updateCheckInFlight) {
+            showToast(t('updateChecking'), { tone: 'normal', duration: 1800 });
+            return;
+        }
+        if (typeof GM_xmlhttpRequest !== 'function') {
+            showToast(t('updateUnsupported'), {
+                tone: 'warn',
+                duration: 6000,
+                actionLabel: t('updateActionGitHub'),
+                actionHref: UPDATE_HOMEPAGE_URL,
+            });
+            return;
+        }
+        updateCheckInFlight = true;
+        showToast(t('updateChecking'), { tone: 'normal', duration: 2200 });
+        try {
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url: `${UPDATE_SCRIPT_URL}?t=${Date.now()}`,
+                timeout: 10000,
+                headers: { 'Cache-Control': 'no-cache' },
+                onload(resp) {
+                    updateCheckInFlight = false;
+                    const remoteVer = (resp && resp.status >= 200 && resp.status < 300)
+                        ? parseRemoteUserscriptVersion(resp.responseText)
+                        : null;
+                    if (!remoteVer) {
+                        showToast(t('updateFailed'), {
+                            tone: 'warn',
+                            duration: 5000,
+                            actionLabel: t('updateActionGitHub'),
+                            actionHref: UPDATE_HOMEPAGE_URL,
+                        });
+                        return;
+                    }
+                    if (compareSemverStrings(remoteVer, VERSION) > 0) {
+                        showToast(t('updateAvailable', { latest: remoteVer, current: VERSION }), {
+                            tone: 'success',
+                            duration: 9000,
+                            actionLabel: t('updateActionNow'),
+                            actionHref: UPDATE_SCRIPT_URL,
+                        });
+                    } else {
+                        showToast(t('updateUpToDate', { ver: VERSION }), { tone: 'success', duration: 2800 });
+                    }
+                },
+                onerror() {
+                    updateCheckInFlight = false;
+                    showToast(t('updateFailed'), {
+                        tone: 'warn',
+                        duration: 5000,
+                        actionLabel: t('updateActionGitHub'),
+                        actionHref: UPDATE_HOMEPAGE_URL,
+                    });
+                },
+                ontimeout() {
+                    updateCheckInFlight = false;
+                    showToast(t('updateFailed'), {
+                        tone: 'warn',
+                        duration: 5000,
+                        actionLabel: t('updateActionGitHub'),
+                        actionHref: UPDATE_HOMEPAGE_URL,
+                    });
+                },
+            });
+        } catch (_) {
+            updateCheckInFlight = false;
+            showToast(t('updateFailed'), { tone: 'warn', duration: 4000 });
+        }
     }
 
     function handleLocaleRefresh(keepOpen = false) {
